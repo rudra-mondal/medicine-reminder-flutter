@@ -272,7 +272,7 @@ class _HeroStatusBanner extends StatelessWidget {
           AppColors.tealSoft,
           AppColors.teal.withValues(alpha: 0.35),
           AppColors.tealDark,
-          Icons.vaccines_outlined,
+          Icons.medication_rounded,
           AppStrings.heroTakeTodayTitle,
           '${summary.pendingCount} of ${summary.totalCount} dose${summary.totalCount == 1 ? '' : 's'} remaining today.',
         ),

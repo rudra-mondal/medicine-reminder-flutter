@@ -19,3 +19,6 @@
 
 # home_widget
 -keep class es.antonborri.home_widget.** { *; }
+
+# Flutter optionally references Play Core deferred components (unused in offline sideload APK)
+-dontwarn com.google.android.play.core.**

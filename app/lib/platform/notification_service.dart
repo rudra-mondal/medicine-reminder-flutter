@@ -65,3 +65,20 @@ class NotificationService {
     }
   }
 }
+
+/// Zero-I/O fake notification service for instant deterministic unit & widget tests.
+class NoopNotificationService extends NotificationService {
+  NoopNotificationService();
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> requestPermissions() async {}
+
+  @override
+  Future<void> showQuickFeedback({
+    required String title,
+    required String body,
+  }) async {}
+}

@@ -22,7 +22,7 @@ Future<AppController> _makeController({
     repository: repo,
     clock: FakeClock(now ?? DateTime(2026, 12, 25, 8, 30)),
     nativeBridge: NoopNativeBridge(),
-    notificationService: NotificationService(),
+    notificationService: NoopNotificationService(),
     enableAutoBackup: false,
   );
   await ctrl.initialize();
@@ -75,7 +75,11 @@ void main() {
     expect(find.text('ALL DONE'), findsOneWidget);
     expect(find.text('Undo'), findsWidgets);
 
-    await tester.tap(find.text('Undo').first);
+    ScaffoldMessenger.of(tester.element(find.text('ALL DONE')))
+        .hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Undo'));
     await tester.pumpAndSettle();
     expect(find.text('TAKE TODAY'), findsOneWidget);
   });
@@ -134,8 +138,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sat'), findsOneWidget);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -350));
+    await tester.pumpAndSettle();
     expect(find.text('Monthly Adherence'), findsOneWidget);
 
+    await tester.drag(find.byType(ListView).last, const Offset(0, 350));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Week'));
     await tester.pumpAndSettle();
     expect(find.textContaining('REST DAY'), findsWidgets);

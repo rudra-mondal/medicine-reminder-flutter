@@ -17,19 +17,20 @@ class WidgetSyncService {
   ];
 
   Future<void> syncSnapshot(String snapshotJson) async {
+    await _bridge.refreshWidgets(snapshotJson);
+    if (_bridge is NoopNativeBridge) return; // Zero platform channel calls in tests.
     try {
       await HomeWidget.saveWidgetData<String>(snapshotKey, snapshotJson);
     } on Object {
-      // Fallback handled right below via MethodChannel.
+      // Fallback already persisted via MethodChannel.
     }
-    await _bridge.refreshWidgets(snapshotJson);
     for (final name in providerNames) {
       try {
         await HomeWidget.updateWidget(
           qualifiedAndroidName: 'com.mondallabs.medicinereminder.widgets.$name',
         );
       } on Object {
-        // Ignore in tests or if widget isn't placed.
+        // Ignore if widget isn't placed.
       }
     }
   }

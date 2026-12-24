@@ -49,7 +49,7 @@ class DoseActionCard extends StatelessWidget {
       DoseState.upcoming => (
           AppColors.surfaceMuted,
           AppColors.inkSecondary,
-          dose.time.format12h(),
+          'Upcoming',
         ),
     };
 
