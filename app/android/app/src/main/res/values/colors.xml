@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mr_canvas">#F6F9F8</color>
+    <color name="mr_surface">#FFFFFF</color>
+    <color name="mr_border">#DEE8E5</color>
+    <color name="mr_teal">#0D7C72</color>
+    <color name="mr_teal_dark">#085C54</color>
+    <color name="mr_teal_soft">#E3F3F1</color>
+    <color name="mr_emerald">#0E9F6E</color>
+    <color name="mr_emerald_dark">#07724E</color>
+    <color name="mr_emerald_soft">#E7F7F1</color>
+    <color name="mr_slate">#5A6B73</color>
+    <color name="mr_slate_soft">#EEF2F4</color>
+    <color name="mr_amber">#C27803</color>
+    <color name="mr_amber_soft">#FEF6E7</color>
+    <color name="mr_red">#C81E1E</color>
+    <color name="mr_red_soft">#FDEEEE</color>
+    <color name="mr_ink">#102320</color>
+    <color name="mr_ink_secondary">#4B6360</color>
+</resources>

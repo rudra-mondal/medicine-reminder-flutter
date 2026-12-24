@@ -1,0 +1,137 @@
+import 'package:flutter/material.dart';
+import '../../data/seed/medicine_templates.dart';
+import '../../l10n/app_strings.dart';
+import '../../state/app_controller.dart';
+import '../calendar/calendar_screen.dart';
+import '../medicines/medicine_editor_screen.dart';
+import '../medicines/medicines_screen.dart';
+import '../settings/settings_screen.dart';
+import '../today/today_screen.dart';
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, required this.controller});
+
+  final AppController controller;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
+  int _tabIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      widget.controller.onAppResumed();
+    }
+  }
+
+  Future<void> _openEveryOtherDayTemplate() async {
+    final s = widget.controller.settings;
+    final draft = MedicineTemplates.everyOtherDayDraft(
+      today: widget.controller.today,
+      nowMs: widget.controller.clock.nowMs(),
+      defaultSnoozeMinutes: s.defaultSnoozeMinutes,
+      defaultNagIntervalMinutes: s.defaultNagIntervalMinutes,
+      defaultNagMaxRepeats: s.defaultNagMaxRepeats,
+    );
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MedicineEditorScreen(
+          controller: widget.controller,
+          initialMedicine: draft,
+          isNew: true,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openNewMedicine() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MedicineEditorScreen(
+          controller: widget.controller,
+          isNew: true,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: widget.controller,
+      builder: (context, _) {
+        if (!widget.controller.initialized) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final pages = <Widget>[
+          TodayScreen(
+            controller: widget.controller,
+            onStartTemplate: _openEveryOtherDayTemplate,
+            onAddMedicine: _openNewMedicine,
+            onOpenCalendar: () => setState(() => _tabIndex = 1),
+          ),
+          CalendarScreen(controller: widget.controller),
+          MedicinesScreen(
+            controller: widget.controller,
+            onAddMedicine: _openNewMedicine,
+            onAddTemplate: _openEveryOtherDayTemplate,
+          ),
+          SettingsScreen(controller: widget.controller),
+        ];
+
+        return Scaffold(
+          body: IndexedStack(index: _tabIndex, children: pages),
+          bottomNavigationBar: Container(
+            decoration: const BoxDecoration(
+              border: Border(top: BorderSide(color: Color(0xFFDEE8E5))),
+            ),
+            child: NavigationBar(
+              selectedIndex: _tabIndex,
+              onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
+              destinations: const <NavigationDestination>[
+                NavigationDestination(
+                  icon: Icon(Icons.today_outlined),
+                  selectedIcon: Icon(Icons.today_rounded),
+                  label: AppStrings.navToday,
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.calendar_month_outlined),
+                  selectedIcon: Icon(Icons.calendar_month_rounded),
+                  label: AppStrings.navCalendar,
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.medication_outlined),
+                  selectedIcon: Icon(Icons.medication_rounded),
+                  label: AppStrings.navMedicines,
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.settings_outlined),
+                  selectedIcon: Icon(Icons.settings_rounded),
+                  label: AppStrings.navSettings,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

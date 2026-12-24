@@ -1,0 +1,293 @@
+import 'dart:convert';
+import 'package:flutter/services.dart';
+import '../domain/models/pending_action.dart';
+
+class SystemHealthStatus {
+  const SystemHealthStatus({
+    required this.notificationsEnabled,
+    required this.exactAlarmAllowed,
+    required this.batteryUnrestricted,
+    required this.manufacturer,
+    required this.model,
+    required this.sdkInt,
+  });
+
+  final bool notificationsEnabled;
+  final bool exactAlarmAllowed;
+  final bool batteryUnrestricted;
+  final String manufacturer;
+  final String model;
+  final int sdkInt;
+
+  bool get isTecnoOrTranssion {
+    final m = manufacturer.toLowerCase();
+    return m.contains('tecno') || m.contains('infinix') || m.contains('itel');
+  }
+
+  static const fallback = SystemHealthStatus(
+    notificationsEnabled: true,
+    exactAlarmAllowed: true,
+    batteryUnrestricted: true,
+    manufacturer: 'Android',
+    model: 'Device',
+    sdkInt: 31,
+  );
+}
+
+/// Thin MethodChannel wrapper over native Android Kotlin alarm, MediaStore & HiOS helpers.
+abstract class NativeBridge {
+  Future<void> syncAlarms({
+    required String alarmsJson,
+    required int midnightAtMs,
+  });
+
+  Future<void> cancelDoseAlarms({
+    required String medicineId,
+    required String dateIso,
+    required String timeIso,
+    required List<int> ids,
+  });
+
+  Future<void> refreshWidgets(String snapshotJson);
+
+  Future<List<PendingNativeAction>> getPendingNativeActions();
+
+  Future<void> ackPendingNativeActions(List<String> actionIds);
+
+  Future<String?> saveDocumentFile({
+    required String subfolder,
+    required String filename,
+    required String content,
+    required String mimeType,
+  });
+
+  Future<void> sendTestNotification();
+
+  Future<void> previewFullScreenAlarm();
+
+  Future<SystemHealthStatus> checkSystemHealth();
+
+  Future<bool> openSystemSetting(String target);
+}
+
+class MethodChannelNativeBridge implements NativeBridge {
+  const MethodChannelNativeBridge();
+
+  static const MethodChannel _channel =
+      MethodChannel('com.mondallabs.medicinereminder/native');
+
+  @override
+  Future<void> syncAlarms({
+    required String alarmsJson,
+    required int midnightAtMs,
+  }) async {
+    try {
+      await _channel.invokeMethod<bool>('syncAlarms', <String, Object?>{
+        'alarmsJson': alarmsJson,
+        'midnightAtMs': midnightAtMs,
+      });
+    } on PlatformException {
+      // Non-Android / test environment safe degradation.
+    } on MissingPluginException {
+      // Ignore in widget tests.
+    }
+  }
+
+  @override
+  Future<void> cancelDoseAlarms({
+    required String medicineId,
+    required String dateIso,
+    required String timeIso,
+    required List<int> ids,
+  }) async {
+    try {
+      await _channel.invokeMethod<bool>('cancelDoseAlarms', <String, Object?>{
+        'medicineId': medicineId,
+        'dateIso': dateIso,
+        'timeIso': timeIso,
+        'ids': ids,
+      });
+    } on Object {
+      // Ignore on unsupported hosts.
+    }
+  }
+
+  @override
+  Future<void> refreshWidgets(String snapshotJson) async {
+    try {
+      await _channel.invokeMethod<bool>('refreshWidgets', <String, Object?>{
+        'snapshotJson': snapshotJson,
+      });
+    } on Object {
+      // Ignore on unsupported hosts.
+    }
+  }
+
+  @override
+  Future<List<PendingNativeAction>> getPendingNativeActions() async {
+    try {
+      final raw = await _channel.invokeMethod<String>('getPendingNativeActions');
+      if (raw == null || raw.isEmpty) return const <PendingNativeAction>[];
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const <PendingNativeAction>[];
+      return decoded
+          .map(PendingNativeAction.tryFromJson)
+          .whereType<PendingNativeAction>()
+          .toList();
+    } on Object {
+      return const <PendingNativeAction>[];
+    }
+  }
+
+  @override
+  Future<void> ackPendingNativeActions(List<String> actionIds) async {
+    if (actionIds.isEmpty) return;
+    try {
+      await _channel.invokeMethod<bool>(
+        'ackPendingNativeActions',
+        <String, Object?>{'actionIds': actionIds},
+      );
+    } on Object {
+      // Ignore on unsupported hosts.
+    }
+  }
+
+  @override
+  Future<String?> saveDocumentFile({
+    required String subfolder,
+    required String filename,
+    required String content,
+    required String mimeType,
+  }) async {
+    try {
+      return await _channel.invokeMethod<String>(
+        'saveDocumentFile',
+        <String, Object?>{
+          'subfolder': subfolder,
+          'filename': filename,
+          'content': content,
+          'mimeType': mimeType,
+        },
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> sendTestNotification() async {
+    try {
+      await _channel.invokeMethod<bool>('sendTestNotification');
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  @override
+  Future<void> previewFullScreenAlarm() async {
+    try {
+      await _channel.invokeMethod<bool>('previewFullScreenAlarm');
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  @override
+  Future<SystemHealthStatus> checkSystemHealth() async {
+    try {
+      final res = await _channel.invokeMapMethod<String, Object?>(
+        'checkSystemHealth',
+      );
+      if (res == null) return SystemHealthStatus.fallback;
+      return SystemHealthStatus(
+        notificationsEnabled: res['notificationsEnabled'] == true,
+        exactAlarmAllowed: res['exactAlarmAllowed'] == true,
+        batteryUnrestricted: res['batteryUnrestricted'] == true,
+        manufacturer: res['manufacturer']?.toString() ?? 'Android',
+        model: res['model']?.toString() ?? 'Device',
+        sdkInt: (res['sdkInt'] as num?)?.toInt() ?? 31,
+      );
+    } on Object {
+      return SystemHealthStatus.fallback;
+    }
+  }
+
+  @override
+  Future<bool> openSystemSetting(String target) async {
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'openSystemSetting',
+        <String, Object?>{'target': target},
+      );
+      return ok == true;
+    } on Object {
+      return false;
+    }
+  }
+}
+
+/// No-op fake bridge for deterministic unit & widget tests.
+class NoopNativeBridge implements NativeBridge {
+  NoopNativeBridge();
+
+  final List<String> savedDocuments = <String>[];
+  String? lastSnapshotJson;
+  String? lastAlarmsJson;
+  List<PendingNativeAction> queuedActions = <PendingNativeAction>[];
+  final List<String> ackedIds = <String>[];
+
+  @override
+  Future<void> ackPendingNativeActions(List<String> actionIds) async {
+    ackedIds.addAll(actionIds);
+    queuedActions.removeWhere((a) => actionIds.contains(a.actionId));
+  }
+
+  @override
+  Future<void> cancelDoseAlarms({
+    required String medicineId,
+    required String dateIso,
+    required String timeIso,
+    required List<int> ids,
+  }) async {}
+
+  @override
+  Future<SystemHealthStatus> checkSystemHealth() async =>
+      SystemHealthStatus.fallback;
+
+  @override
+  Future<List<PendingNativeAction>> getPendingNativeActions() async =>
+      List<PendingNativeAction>.of(queuedActions);
+
+  @override
+  Future<bool> openSystemSetting(String target) async => true;
+
+  @override
+  Future<void> previewFullScreenAlarm() async {}
+
+  @override
+  Future<void> refreshWidgets(String snapshotJson) async {
+    lastSnapshotJson = snapshotJson;
+  }
+
+  @override
+  Future<String?> saveDocumentFile({
+    required String subfolder,
+    required String filename,
+    required String content,
+    required String mimeType,
+  }) async {
+    savedDocuments.add('$subfolder/$filename');
+    return 'Documents/$subfolder/$filename';
+  }
+
+  @override
+  Future<void> sendTestNotification() async {}
+
+  @override
+  Future<void> syncAlarms({
+    required String alarmsJson,
+    required int midnightAtMs,
+  }) async {
+    lastAlarmsJson = alarmsJson;
+  }
+}

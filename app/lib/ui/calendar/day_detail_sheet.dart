@@ -1,0 +1,507 @@
+import 'package:flutter/material.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/time/date_formatters.dart';
+import '../../core/time/date_key.dart';
+import '../../core/time/time_of_day_key.dart';
+import '../../domain/models/day_override.dart';
+import '../../domain/models/dose_log.dart';
+import '../../domain/models/dose_slot.dart';
+import '../../domain/models/medicine.dart';
+import '../../l10n/app_strings.dart';
+import '../../state/app_controller.dart';
+import '../common/pill_badge.dart';
+
+/// Interactive day sheet allowing retroactive logging, Undo, and one-day overrides.
+Future<void> showDayDetailSheet(
+  BuildContext context, {
+  required AppController controller,
+  required DateKey date,
+  String? filterMedicineId,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) => _DayDetailSheetBody(
+      controller: controller,
+      date: date,
+      filterMedicineId: filterMedicineId,
+    ),
+  );
+}
+
+class _DayDetailSheetBody extends StatelessWidget {
+  const _DayDetailSheetBody({
+    required this.controller,
+    required this.date,
+    this.filterMedicineId,
+  });
+
+  final AppController controller;
+  final DateKey date;
+  final String? filterMedicineId;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final summary = controller.summaryForDate(
+          date,
+          filterMedicineId: filterMedicineId,
+        );
+        final isFuture = date.isAfter(controller.today);
+        final dayOverrides = controller.overrides
+            .where((o) =>
+                o.overrideDate == date &&
+                (filterMedicineId == null || o.medicineId == filterMedicineId))
+            .toList();
+
+        final statusBadge = switch (summary.status) {
+          DayStatus.allTaken => (AppColors.emeraldSoft, AppColors.emeraldDark, 'ALL DONE'),
+          DayStatus.restDay => (AppColors.slateSoft, AppColors.slate, 'REST DAY'),
+          DayStatus.paused => (AppColors.slateSoft, AppColors.slate, 'PAUSED'),
+          DayStatus.missed => (AppColors.redSoft, AppColors.red, 'MISSED'),
+          DayStatus.overdue => (AppColors.amberSoft, AppColors.amber, 'DUE NOW'),
+          DayStatus.partial => (AppColors.amberSoft, AppColors.amber, 'PARTIAL'),
+          DayStatus.skipped => (AppColors.slateSoft, AppColors.slate, 'SKIPPED'),
+          DayStatus.upcomingTake => (AppColors.tealSoft, AppColors.tealDark, 'TAKE DAY'),
+          DayStatus.takeToday => (AppColors.tealSoft, AppColors.tealDark, 'TAKE TODAY'),
+          DayStatus.empty => (AppColors.surfaceMuted, AppColors.inkMuted, 'EMPTY'),
+        };
+
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.62,
+          minChildSize: 0.4,
+          maxChildSize: 0.92,
+          builder: (context, scrollCtrl) => ListView(
+            controller: scrollCtrl,
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          DateFormatters.relativeLabel(date, controller.today),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.teal,
+                          ),
+                        ),
+                        Text(
+                          DateFormatters.fullDate(date),
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: statusBadge.$1,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      statusBadge.$3,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: statusBadge.$2,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (summary.doses.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: AppColors.canvas,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Text(
+                    summary.status == DayStatus.restDay
+                        ? 'No medicines scheduled on this day. Your repeating schedule continues normally on the next scheduled day.'
+                        : 'No doses scheduled on this date.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                )
+              else
+                for (final dose in summary.doses) ...<Widget>[
+                  _CalendarDoseRow(
+                    dose: dose,
+                    isFuture: isFuture,
+                    controller: controller,
+                    onMarkTaken: () => controller.logDoseAction(
+                      medicine: dose.medicine,
+                      date: date,
+                      time: dose.time,
+                      status: DoseLogStatus.taken,
+                      source: DoseActionSource.calendar,
+                    ),
+                    onSkip: () => controller.logDoseAction(
+                      medicine: dose.medicine,
+                      date: date,
+                      time: dose.time,
+                      status: DoseLogStatus.skipped,
+                      source: DoseActionSource.calendar,
+                    ),
+                    onUndo: () => controller.undoDose(
+                      medicine: dose.medicine,
+                      date: date,
+                      time: dose.time,
+                    ),
+                    onShiftDose: () => _openShiftDialog(context, dose),
+                    onSkipJustThisDay: () async {
+                      await controller.addSkipDayOverride(
+                        medicineId: dose.medicine.id,
+                        date: date,
+                        time: dose.time,
+                        note: 'Skipped just for this date',
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              if (dayOverrides.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 14),
+                Text(
+                  'One-Day Changes on This Date',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                for (final ov in dayOverrides)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.indigoSoft,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        const Icon(
+                          Icons.swap_horiz_rounded,
+                          color: AppColors.indigo,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _describeOverride(ov),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.indigo,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            final ok = await showConfirmDialog(
+                              context,
+                              title: 'Remove one-day change?',
+                              message:
+                                  'This restores the normal repeating schedule for this date.',
+                              confirmLabel: 'Remove',
+                              destructive: true,
+                            );
+                            if (ok) await controller.removeOverride(ov.id);
+                          },
+                          child: const Text('Remove'),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+              if (controller.activeMedicines.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () => _openAddExtraDose(context),
+                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  label: const Text('Add one-time extra dose on this day'),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _describeOverride(DayOverride ov) {
+    final medName = controller.allMedicines
+            .where((m) => m.id == ov.medicineId)
+            .firstOrNull
+            ?.name ??
+        'Medicine';
+    return switch (ov.overrideType) {
+      DayOverrideType.skipDay =>
+        ov.timeKey == null ? '$medName skipped all day' : '$medName (${ov.timeKey!.format12h()}) skipped',
+      DayOverrideType.extraDose =>
+        'Extra dose: $medName at ${ov.timeKey?.format12h() ?? ''}',
+      DayOverrideType.shiftOut =>
+        'Moved $medName out to ${ov.linkedDate != null ? DateFormatters.shortDateWithDay(ov.linkedDate!) : 'another day'}',
+      DayOverrideType.shiftIn =>
+        'Moved $medName here from ${ov.linkedDate != null ? DateFormatters.shortDateWithDay(ov.linkedDate!) : 'another day'}',
+    };
+  }
+
+  Future<void> _openAddExtraDose(BuildContext context) async {
+    final meds = controller.activeMedicines;
+    Medicine selectedMed = filterMedicineId != null
+        ? meds.firstWhere(
+            (m) => m.id == filterMedicineId,
+            orElse: () => meds.first,
+          )
+        : meds.first;
+    var selectedTime = selectedMed.doseTimes.first;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: const Text('Add one-time dose'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'Only for ${DateFormatters.shortDateWithDay(date)}. Your repeating schedule stays unchanged.',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<Medicine>(
+                initialValue: selectedMed,
+                decoration: const InputDecoration(labelText: 'Medicine'),
+                items: meds
+                    .map((m) => DropdownMenuItem<Medicine>(
+                          value: m,
+                          child: Text(m.name),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setState(() => selectedMed = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () async {
+                  final picked = await showTimePicker(
+                    context: ctx,
+                    initialTime: TimeOfDay(
+                      hour: selectedTime.hour,
+                      minute: selectedTime.minute,
+                    ),
+                  );
+                  if (picked != null) {
+                    setState(
+                      () => selectedTime = TimeOfDayKey(picked.hour, picked.minute),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.schedule_rounded),
+                label: Text('Time: ${selectedTime.format12h()}'),
+              ),
+            ],
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Add'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed == true) {
+      await controller.addExtraDoseOverride(
+        medicineId: selectedMed.id,
+        date: date,
+        time: selectedTime,
+      );
+    }
+  }
+
+  Future<void> _openShiftDialog(
+    BuildContext context,
+    ScheduledDoseInstance dose,
+  ) async {
+    final targetDate = await showDatePicker(
+      context: context,
+      initialDate: date.addDays(1).toLocalDateTime(),
+      firstDate: controller.today.addDays(-30).toLocalDateTime(),
+      lastDate: controller.today.addDays(365).toLocalDateTime(),
+      helpText: 'Move this single dose to:',
+    );
+    if (targetDate == null) return;
+    final toKey = DateKey.fromDateTime(targetDate);
+    if (toKey == date) return;
+
+    await controller.shiftSingleDose(
+      medicineId: dose.medicine.id,
+      fromDate: date,
+      fromTime: dose.time,
+      toDate: toKey,
+      toTime: dose.time,
+      note: 'Shifted from ${date.iso}',
+    );
+  }
+}
+
+class _CalendarDoseRow extends StatelessWidget {
+  const _CalendarDoseRow({
+    required this.dose,
+    required this.isFuture,
+    required this.controller,
+    required this.onMarkTaken,
+    required this.onSkip,
+    required this.onUndo,
+    required this.onShiftDose,
+    required this.onSkipJustThisDay,
+  });
+
+  final ScheduledDoseInstance dose;
+  final bool isFuture;
+  final AppController controller;
+  final VoidCallback onMarkTaken;
+  final VoidCallback onSkip;
+  final VoidCallback onUndo;
+  final VoidCallback onShiftDose;
+  final VoidCallback onSkipJustThisDay;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusLabel = switch (dose.state) {
+      DoseState.taken =>
+        dose.log != null ? 'Taken ${DateFormatters.timeFromMs(dose.log!.actionAtMs)}' : 'Taken',
+      DoseState.skipped => 'Skipped',
+      DoseState.missed => 'Missed',
+      DoseState.overdue => 'Overdue',
+      DoseState.snoozed => 'Snoozed',
+      DoseState.due => 'Due now',
+      DoseState.upcoming => 'Scheduled',
+    };
+
+    final (chipBg, chipFg) = switch (dose.state) {
+      DoseState.taken => (AppColors.emeraldSoft, AppColors.emeraldDark),
+      DoseState.missed => (AppColors.redSoft, AppColors.red),
+      DoseState.overdue || DoseState.snoozed => (AppColors.amberSoft, AppColors.amber),
+      DoseState.skipped => (AppColors.slateSoft, AppColors.slate),
+      _ => (AppColors.tealSoft, AppColors.tealDark),
+    };
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              PillBadge(
+                shape: dose.medicine.pillShape,
+                colorHex: dose.medicine.colorHex,
+                photoRelPath: dose.medicine.photoRelPath,
+                photoStore: controller.photoStore,
+                size: 42,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      dose.medicine.name,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Text(
+                      '${dose.time.format12h()} • ${dose.medicine.displayMealTiming}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: chipBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  statusLabel,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: chipFg,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: <Widget>[
+              if (!isFuture && !dose.isTaken)
+                FilledButton.icon(
+                  onPressed: onMarkTaken,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.emerald,
+                    minimumSize: const Size(0, 40),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  icon: const Icon(Icons.check_rounded, size: 17),
+                  label: const Text('Taken'),
+                ),
+              if (!isFuture && (dose.isTaken || dose.isSkipped))
+                OutlinedButton.icon(
+                  onPressed: onUndo,
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                  icon: const Icon(Icons.undo_rounded, size: 16),
+                  label: const Text(AppStrings.undo),
+                ),
+              if (!isFuture && !dose.isSkipped && !dose.isTaken)
+                OutlinedButton(
+                  onPressed: onSkip,
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                  child: const Text('Skip'),
+                ),
+              OutlinedButton.icon(
+                onPressed: onShiftDose,
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                icon: const Icon(Icons.drive_file_move_outline, size: 16),
+                label: const Text('Move day'),
+              ),
+              if (isFuture)
+                OutlinedButton(
+                  onPressed: onSkipJustThisDay,
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                  child: const Text('Skip this day'),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/ws_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_card"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <TextView
+        android:id="@+id/ws_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:letterSpacing="0.08"
+        android:text="THIS WEEK"
+        android:textColor="@color/mr_ink_secondary"
+        android:textSize="10sp"
+        android:textStyle="bold" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <LinearLayout android:id="@+id/ws_box_0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="3dp" android:layout_weight="1" android:background="@drawable/widget_day_normal" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ws_lbl_0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Sa" android:textColor="@color/mr_ink_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_num_0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="19" android:textColor="@color/mr_ink" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_dot_0" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="✓" android:textColor="@color/mr_emerald" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/ws_box_1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="3dp" android:layout_weight="1" android:background="@drawable/widget_day_normal" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ws_lbl_1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Su" android:textColor="@color/mr_ink_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_num_1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="20" android:textColor="@color/mr_ink" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_dot_1" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="@color/mr_slate" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/ws_box_2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="3dp" android:layout_weight="1" android:background="@drawable/widget_day_normal" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ws_lbl_2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Mo" android:textColor="@color/mr_ink_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_num_2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="21" android:textColor="@color/mr_ink" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_dot_2" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="●" android:textColor="@color/mr_teal" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/ws_box_3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="3dp" android:layout_weight="1" android:background="@drawable/widget_day_normal" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ws_lbl_3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Tu" android:textColor="@color/mr_ink_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_num_3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="22" android:textColor="@color/mr_ink" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_dot_3" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="@color/mr_slate" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/ws_box_4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="3dp" android:layout_weight="1" android:background="@drawable/widget_day_normal" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ws_lbl_4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="We" android:textColor="@color/mr_ink_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_num_4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="23" android:textColor="@color/mr_ink" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_dot_4" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="●" android:textColor="@color/mr_teal" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/ws_box_5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginEnd="3dp" android:layout_weight="1" android:background="@drawable/widget_day_normal" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ws_lbl_5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Th" android:textColor="@color/mr_ink_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_num_5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="24" android:textColor="@color/mr_ink" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_dot_5" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="@color/mr_slate" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/ws_box_6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/widget_day_today" android:gravity="center" android:orientation="vertical">
+            <TextView android:id="@+id/ws_lbl_6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Fr" android:textColor="@color/mr_ink_secondary" android:textSize="10sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_num_6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="25" android:textColor="@color/mr_ink" android:textSize="13sp" android:textStyle="bold" />
+            <TextView android:id="@+id/ws_dot_6" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="●" android:textColor="@color/mr_teal" android:textSize="13sp" android:textStyle="bold" />
+        </LinearLayout>
+
+    </LinearLayout>
+</LinearLayout>

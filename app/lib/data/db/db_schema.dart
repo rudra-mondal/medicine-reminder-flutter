@@ -1,0 +1,106 @@
+/// Versioned SQLite DDL statements and integrity constraints.
+abstract final class DbSchema {
+  static const String databaseName = 'medicine_reminder.db';
+  static const int currentVersion = 1;
+
+  static const String createMedicines = '''
+CREATE TABLE IF NOT EXISTS medicines (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  dosage_label TEXT NOT NULL DEFAULT '',
+  meal_timing TEXT NOT NULL DEFAULT 'anytime',
+  meal_timing_custom TEXT NOT NULL DEFAULT '',
+  notes TEXT NOT NULL DEFAULT '',
+  pill_shape TEXT NOT NULL DEFAULT 'capsule',
+  color_hex INTEGER NOT NULL,
+  photo_rel_path TEXT,
+  recurrence_type TEXT NOT NULL CHECK (recurrence_type IN ('daily','everyNDays','specificWeekdays')),
+  interval_days INTEGER NOT NULL DEFAULT 2 CHECK (interval_days BETWEEN 1 AND 365),
+  weekdays_mask INTEGER NOT NULL DEFAULT 0 CHECK (weekdays_mask BETWEEN 0 AND 127),
+  anchor_date TEXT NOT NULL,
+  start_date TEXT NOT NULL,
+  end_date TEXT CHECK (end_date IS NULL OR end_date >= start_date),
+  is_paused INTEGER NOT NULL DEFAULT 0 CHECK (is_paused IN (0,1)),
+  paused_from TEXT,
+  dose_times_json TEXT NOT NULL,
+  notify_standard INTEGER NOT NULL DEFAULT 1 CHECK (notify_standard IN (0,1)),
+  notify_full_screen INTEGER NOT NULL DEFAULT 0 CHECK (notify_full_screen IN (0,1)),
+  notify_persistent INTEGER NOT NULL DEFAULT 0 CHECK (notify_persistent IN (0,1)),
+  notify_auto_nag INTEGER NOT NULL DEFAULT 1 CHECK (notify_auto_nag IN (0,1)),
+  nag_interval_minutes INTEGER NOT NULL DEFAULT 15 CHECK (nag_interval_minutes BETWEEN 5 AND 120),
+  nag_max_repeats INTEGER NOT NULL DEFAULT 6 CHECK (nag_max_repeats BETWEEN 0 AND 12),
+  snooze_minutes INTEGER NOT NULL DEFAULT 15 CHECK (snooze_minutes BETWEEN 5 AND 120),
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at_ms INTEGER NOT NULL,
+  updated_at_ms INTEGER NOT NULL,
+  deleted_at_ms INTEGER
+);
+''';
+
+  static const String createDayOverrides = '''
+CREATE TABLE IF NOT EXISTS day_overrides (
+  id TEXT PRIMARY KEY NOT NULL,
+  medicine_id TEXT NOT NULL,
+  override_date TEXT NOT NULL,
+  time_key TEXT,
+  override_type TEXT NOT NULL CHECK (override_type IN ('skipDay','extraDose','shiftOut','shiftIn')),
+  paired_override_id TEXT,
+  linked_date TEXT,
+  note TEXT NOT NULL DEFAULT '',
+  created_at_ms INTEGER NOT NULL,
+  FOREIGN KEY (medicine_id) REFERENCES medicines(id) ON DELETE CASCADE
+);
+''';
+
+  static const String createDoseLogs = '''
+CREATE TABLE IF NOT EXISTS dose_logs (
+  id TEXT PRIMARY KEY NOT NULL,
+  medicine_id TEXT NOT NULL,
+  scheduled_date TEXT NOT NULL,
+  scheduled_time TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('taken','skipped','snoozed','undone')),
+  action_at_ms INTEGER NOT NULL,
+  snooze_until_ms INTEGER,
+  source TEXT NOT NULL CHECK (source IN ('app','calendar','notification','widget','alarm')),
+  client_action_id TEXT UNIQUE,
+  revision INTEGER NOT NULL DEFAULT 1,
+  note TEXT NOT NULL DEFAULT '',
+  UNIQUE (medicine_id, scheduled_date, scheduled_time),
+  FOREIGN KEY (medicine_id) REFERENCES medicines(id) ON DELETE CASCADE
+);
+''';
+
+  static const String createAppSettings = '''
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY NOT NULL,
+  value_json TEXT NOT NULL
+);
+''';
+
+  static const String createProcessedNativeActions = '''
+CREATE TABLE IF NOT EXISTS processed_native_actions (
+  action_id TEXT PRIMARY KEY NOT NULL,
+  processed_at_ms INTEGER NOT NULL
+);
+''';
+
+  static const List<String> indexes = <String>[
+    'CREATE INDEX IF NOT EXISTS idx_overrides_date ON day_overrides(override_date);',
+    'CREATE INDEX IF NOT EXISTS idx_overrides_med_date ON day_overrides(medicine_id, override_date);',
+    'CREATE INDEX IF NOT EXISTS idx_overrides_pair ON day_overrides(paired_override_id);',
+    'CREATE INDEX IF NOT EXISTS idx_logs_date_med ON dose_logs(scheduled_date, medicine_id);',
+    'CREATE INDEX IF NOT EXISTS idx_logs_med ON dose_logs(medicine_id);',
+    'CREATE INDEX IF NOT EXISTS idx_processed_ts ON processed_native_actions(processed_at_ms);',
+  ];
+
+  static Future<void> createAll(dynamic db) async {
+    await db.execute(createMedicines);
+    await db.execute(createDayOverrides);
+    await db.execute(createDoseLogs);
+    await db.execute(createAppSettings);
+    await db.execute(createProcessedNativeActions);
+    for (final idx in indexes) {
+      await db.execute(idx);
+    }
+  }
+}

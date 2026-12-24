@@ -1,0 +1,90 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:path/path.dart' as p;
+import '../../core/ids/id_generator.dart';
+import '../../core/security/path_guard.dart';
+
+/// Safe local thumbnail store keeping medicine photos tiny and strictly sandboxed.
+class PhotoStore {
+  PhotoStore(this._photosDir);
+
+  final Directory _photosDir;
+  static const int maxPhotoBytes = 512 * 1024; // 512 KB hard cap per thumbnail
+
+  String get directoryPath => _photosDir.path;
+
+  Future<void> ensureExists() async {
+    if (!await _photosDir.exists()) {
+      await _photosDir.create(recursive: true);
+    }
+  }
+
+  /// Resolves a validated relative filename or returns `null` if unsafe.
+  File? resolveSafe(String? relPath) {
+    if (!PathGuard.isValidPhotoFilename(relPath)) return null;
+    final full = p.normalize(p.join(_photosDir.path, relPath!));
+    if (!p.isWithin(_photosDir.path, full)) return null;
+    return File(full);
+  }
+
+  /// Atomically stores photo bytes under a generated safe filename.
+  Future<String> savePhotoBytes(Uint8List bytes, {String ext = 'jpg'}) async {
+    if (bytes.isEmpty || bytes.length > maxPhotoBytes) {
+      throw ArgumentError('Photo size must be between 1 and $maxPhotoBytes bytes.');
+    }
+    await ensureExists();
+    final safeExt = ext.toLowerCase() == 'png' ? 'png' : 'jpg';
+    final name = 'med_${IdGenerator.uuidV4()}.$safeExt';
+    await writeNamedBytes(name, bytes);
+    return name;
+  }
+
+  /// Restores a validated named thumbnail atomically (temp write + rename).
+  Future<void> writeNamedBytes(String filename, Uint8List bytes) async {
+    final target = resolveSafe(filename);
+    if (target == null) {
+      throw ArgumentError('Invalid photo filename rejected.');
+    }
+    if (bytes.isEmpty || bytes.length > maxPhotoBytes) return;
+    await ensureExists();
+    final tmp = File('${target.path}.tmp');
+    await tmp.writeAsBytes(bytes, flush: true);
+    await tmp.rename(target.path);
+  }
+
+  Future<Uint8List?> readPhotoBytes(String? relPath) async {
+    final file = resolveSafe(relPath);
+    if (file == null || !await file.exists()) return null;
+    return file.readAsBytes();
+  }
+
+  Future<Map<String, String>> exportReferencedPhotosBase64(
+    Iterable<String?> relPaths,
+  ) async {
+    final out = <String, String>{};
+    for (final rel in relPaths) {
+      if (rel == null || !PathGuard.isValidPhotoFilename(rel)) continue;
+      if (out.containsKey(rel)) continue;
+      final bytes = await readPhotoBytes(rel);
+      if (bytes != null && bytes.length <= maxPhotoBytes) {
+        out[rel] = base64Encode(bytes);
+      }
+    }
+    return out;
+  }
+
+  Future<void> restorePhotosBase64(Map<String, String> photos) async {
+    for (final entry in photos.entries) {
+      if (!PathGuard.isValidPhotoFilename(entry.key)) continue;
+      try {
+        final decoded = base64Decode(entry.value);
+        if (decoded.isNotEmpty && decoded.length <= maxPhotoBytes) {
+          await writeNamedBytes(entry.key, decoded);
+        }
+      } on FormatException {
+        // Skip corrupt individual image safely without blocking restore.
+      }
+    }
+  }
+}
