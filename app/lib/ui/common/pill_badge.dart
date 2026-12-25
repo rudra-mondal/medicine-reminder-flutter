@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/media/photo_store.dart';
 import '../../domain/models/medicine.dart';
@@ -113,6 +114,7 @@ Future<bool> showConfirmDialog(
   required String title,
   required String message,
   required String confirmLabel,
+  String cancelLabel = 'Cancel',
   bool destructive = false,
 }) async {
   final result = await showDialog<bool>(
@@ -125,7 +127,7 @@ Future<bool> showConfirmDialog(
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Cancel'),
+          child: Text(cancelLabel),
         ),
         FilledButton(
           style: destructive
@@ -159,15 +161,30 @@ class HoldToEditButton extends StatefulWidget {
 
 class _HoldToEditButtonState extends State<HoldToEditButton>
     with SingleTickerProviderStateMixin {
+  bool _holding = false;
+  Offset? _downPos;
+
   late final AnimationController _ctrl = AnimationController(
     vsync: this,
     duration: widget.holdDuration,
   )..addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
+      if (status == AnimationStatus.completed && _holding) {
+        _holding = false;
+        _downPos = null;
+        HapticFeedback.mediumImpact();
         _ctrl.reset();
         widget.onUnlocked();
       }
     });
+
+  void _cancelHold() {
+    if (!_holding && _ctrl.value == 0) return;
+    _holding = false;
+    _downPos = null;
+    if (_ctrl.status != AnimationStatus.completed) {
+      _ctrl.reverse();
+    }
+  }
 
   @override
   void dispose() {
@@ -177,11 +194,21 @@ class _HoldToEditButtonState extends State<HoldToEditButton>
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Listener(
       behavior: HitTestBehavior.opaque,
-      onTapDown: (_) => _ctrl.forward(from: 0),
-      onTapUp: (_) => _ctrl.reverse(),
-      onTapCancel: () => _ctrl.reverse(),
+      onPointerDown: (e) {
+        _holding = true;
+        _downPos = e.position;
+        _ctrl.forward(from: 0);
+      },
+      onPointerMove: (e) {
+        final start = _downPos;
+        if (_holding && start != null && (e.position - start).distance > 16) {
+          _cancelHold();
+        }
+      },
+      onPointerUp: (_) => _cancelHold(),
+      onPointerCancel: (_) => _cancelHold(),
       child: AnimatedBuilder(
         animation: _ctrl,
         builder: (context, _) {
@@ -230,6 +257,144 @@ class _HoldToEditButtonState extends State<HoldToEditButton>
                   ),
                 ),
               ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Press-and-hold Skip button (1.2s fill + haptic buzz) preventing accidental skips.
+class HoldToSkipButton extends StatefulWidget {
+  const HoldToSkipButton({
+    super.key,
+    required this.label,
+    required this.onCompleted,
+    this.holdDuration = const Duration(milliseconds: 1200),
+  });
+
+  final String label;
+  final VoidCallback onCompleted;
+  final Duration holdDuration;
+
+  @override
+  State<HoldToSkipButton> createState() => _HoldToSkipButtonState();
+}
+
+class _HoldToSkipButtonState extends State<HoldToSkipButton>
+    with SingleTickerProviderStateMixin {
+  bool _holding = false;
+  Offset? _downPos;
+
+  late final AnimationController _ctrl = AnimationController(
+    vsync: this,
+    duration: widget.holdDuration,
+  )..addStatusListener((status) {
+      if (status == AnimationStatus.completed && _holding) {
+        _holding = false;
+        _downPos = null;
+        HapticFeedback.mediumImpact();
+        _ctrl.reset();
+        widget.onCompleted();
+      }
+    });
+
+  void _cancelHold() {
+    if (!_holding && _ctrl.value == 0) return;
+    _holding = false;
+    _downPos = null;
+    if (_ctrl.status != AnimationStatus.completed) {
+      _ctrl.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (e) {
+        _holding = true;
+        _downPos = e.position;
+        HapticFeedback.selectionClick();
+        _ctrl.forward(from: 0);
+      },
+      onPointerMove: (e) {
+        final start = _downPos;
+        if (_holding && start != null && (e.position - start).distance > 16) {
+          _cancelHold();
+        }
+      },
+      onPointerUp: (_) => _cancelHold(),
+      onPointerCancel: (_) => _cancelHold(),
+      child: AnimatedBuilder(
+        animation: _ctrl,
+        builder: (context, _) {
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              height: 48,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: Color.lerp(
+                    AppColors.borderStrong,
+                    AppColors.amber,
+                    _ctrl.value,
+                  )!,
+                ),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  if (_ctrl.value > 0)
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: _ctrl.value,
+                      child: Container(
+                        color: AppColors.amberSoft,
+                      ),
+                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Icon(
+                        Icons.skip_next_rounded,
+                        size: 18,
+                        color: Color.lerp(
+                          AppColors.inkSecondary,
+                          AppColors.amber,
+                          _ctrl.value,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          widget.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: Color.lerp(
+                              AppColors.ink,
+                              AppColors.amber,
+                              _ctrl.value,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           );
         },

@@ -4,8 +4,13 @@ import 'app_colors.dart';
 /// Pure light Material 3 theme tuned for readability and 60 Hz low-RAM rendering.
 abstract final class AppTheme {
   static const String fontFamily = 'PlusJakartaSans';
+  static const String banglaFontFamily = 'HindSiliguri';
 
-  static ThemeData light() {
+  static ThemeData light({String localeCode = 'en'}) {
+    final activeFont = localeCode == 'bn' ? banglaFontFamily : fontFamily;
+    final fallbackFonts = localeCode == 'bn'
+        ? const <String>[fontFamily]
+        : const <String>[banglaFontFamily];
     const colorScheme = ColorScheme(
       brightness: Brightness.light,
       primary: AppColors.teal,
@@ -117,16 +122,21 @@ abstract final class AppTheme {
       brightness: Brightness.light,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.canvas,
-      fontFamily: fontFamily,
-      textTheme: baseText,
-      appBarTheme: const AppBarTheme(
+      fontFamily: activeFont,
+      fontFamilyFallback: fallbackFonts,
+      textTheme: baseText.apply(
+        fontFamily: activeFont,
+        fontFamilyFallback: fallbackFonts,
+      ),
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.canvas,
         foregroundColor: AppColors.ink,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          fontFamily: fontFamily,
+          fontFamily: activeFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 22,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
@@ -235,8 +245,9 @@ abstract final class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.ink,
-        contentTextStyle: const TextStyle(
-          fontFamily: fontFamily,
+        contentTextStyle: TextStyle(
+          fontFamily: activeFont,
+          fontFamilyFallback: fallbackFonts,
           fontSize: 14,
           fontWeight: FontWeight.w500,
           color: Colors.white,

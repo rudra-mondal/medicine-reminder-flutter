@@ -4,9 +4,9 @@
     <string name="widget_badge_name">Medicine Badge (1x1)</string>
     <string name="widget_badge_desc">Quick today status icon: Take, Done, or Rest Day.</string>
     <string name="widget_today_status_name">Today Status &amp; Check-Off</string>
-    <string name="widget_today_status_desc">Bold TAKE TODAY or REST DAY banner with quick Taken button.</string>
-    <string name="widget_today_tomorrow_name">Today &amp; Tomorrow Schedule</string>
-    <string name="widget_today_tomorrow_desc">Interactive list of today\'s doses plus tomorrow preview.</string>
+    <string name="widget_today_status_desc">Bold TAKE TODAY or REST DAY banner with next dose and quick Taken button.</string>
+    <string name="widget_today_tomorrow_name">Today\'s Schedule</string>
+    <string name="widget_today_tomorrow_desc">Interactive checklist of today\'s scheduled medicines.</string>
     <string name="widget_weekly_strip_name">Weekly Pattern Strip</string>
     <string name="widget_weekly_strip_desc">7-day alternating take and rest pattern at a glance.</string>
 </resources>

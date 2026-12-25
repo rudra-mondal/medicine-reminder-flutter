@@ -7,7 +7,6 @@ import '../../domain/models/day_override.dart';
 import '../../domain/models/dose_log.dart';
 import '../../domain/models/dose_slot.dart';
 import '../../domain/models/medicine.dart';
-import '../../l10n/app_strings.dart';
 import '../../state/app_controller.dart';
 import '../common/pill_badge.dart';
 
@@ -57,17 +56,18 @@ class _DayDetailSheetBody extends StatelessWidget {
                 (filterMedicineId == null || o.medicineId == filterMedicineId))
             .toList();
 
+        final l10n = controller.l10n;
         final statusBadge = switch (summary.status) {
-          DayStatus.allTaken => (AppColors.emeraldSoft, AppColors.emeraldDark, 'ALL DONE'),
-          DayStatus.restDay => (AppColors.slateSoft, AppColors.slate, 'REST DAY'),
-          DayStatus.paused => (AppColors.slateSoft, AppColors.slate, 'PAUSED'),
-          DayStatus.missed => (AppColors.redSoft, AppColors.red, 'MISSED'),
-          DayStatus.overdue => (AppColors.amberSoft, AppColors.amber, 'DUE NOW'),
-          DayStatus.partial => (AppColors.amberSoft, AppColors.amber, 'PARTIAL'),
-          DayStatus.skipped => (AppColors.slateSoft, AppColors.slate, 'SKIPPED'),
-          DayStatus.upcomingTake => (AppColors.tealSoft, AppColors.tealDark, 'TAKE DAY'),
-          DayStatus.takeToday => (AppColors.tealSoft, AppColors.tealDark, 'TAKE TODAY'),
-          DayStatus.empty => (AppColors.surfaceMuted, AppColors.inkMuted, 'EMPTY'),
+          DayStatus.allTaken => (AppColors.emeraldSoft, AppColors.emeraldDark, l10n.heroAllDoneTitle),
+          DayStatus.restDay => (AppColors.slateSoft, AppColors.slate, l10n.heroRestTitle),
+          DayStatus.paused => (AppColors.slateSoft, AppColors.slate, l10n.heroPausedTitle),
+          DayStatus.missed => (AppColors.redSoft, AppColors.red, l10n.missed),
+          DayStatus.overdue => (AppColors.amberSoft, AppColors.amber, l10n.dueNow),
+          DayStatus.partial => (AppColors.amberSoft, AppColors.amber, l10n.legendPartial),
+          DayStatus.skipped => (AppColors.slateSoft, AppColors.slate, l10n.skipped),
+          DayStatus.upcomingTake => (AppColors.tealSoft, AppColors.tealDark, l10n.legendTake),
+          DayStatus.takeToday => (AppColors.tealSoft, AppColors.tealDark, l10n.heroTakeTodayTitle),
+          DayStatus.empty => (AppColors.surfaceMuted, AppColors.inkMuted, '—'),
         };
 
         return DraggableScrollableSheet(
@@ -86,7 +86,7 @@ class _DayDetailSheetBody extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          DateFormatters.relativeLabel(date, controller.today),
+                          l10n.relativeLabel(date, controller.today),
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
@@ -94,7 +94,7 @@ class _DayDetailSheetBody extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          DateFormatters.fullDate(date),
+                          l10n.fullDate(date),
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ],
@@ -128,8 +128,8 @@ class _DayDetailSheetBody extends StatelessWidget {
                   ),
                   child: Text(
                     summary.status == DayStatus.restDay
-                        ? 'No medicines scheduled on this day. Your repeating schedule continues normally on the next scheduled day.'
-                        : 'No doses scheduled on this date.',
+                        ? l10n.restDaySheetNote
+                        : l10n.noDosesSheetNote,
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 )
@@ -226,7 +226,7 @@ class _DayDetailSheetBody extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: () => _openAddExtraDose(context),
                   icon: const Icon(Icons.add_circle_outline_rounded),
-                  label: const Text('Add one-time extra dose on this day'),
+                  label: Text(l10n.addExtraDose),
                 ),
               ],
             ],
@@ -386,15 +386,17 @@ class _CalendarDoseRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = controller.l10n;
     final statusLabel = switch (dose.state) {
-      DoseState.taken =>
-        dose.log != null ? 'Taken ${DateFormatters.timeFromMs(dose.log!.actionAtMs)}' : 'Taken',
-      DoseState.skipped => 'Skipped',
-      DoseState.missed => 'Missed',
-      DoseState.overdue => 'Overdue',
-      DoseState.snoozed => 'Snoozed',
-      DoseState.due => 'Due now',
-      DoseState.upcoming => 'Scheduled',
+      DoseState.taken => dose.log != null
+          ? l10n.takenAt(DateFormatters.timeFromMs(dose.log!.actionAtMs))
+          : l10n.takenShort,
+      DoseState.skipped => l10n.skipped,
+      DoseState.missed => l10n.missed,
+      DoseState.overdue => l10n.dueNow,
+      DoseState.snoozed => l10n.snoozed,
+      DoseState.due => l10n.timeNow,
+      DoseState.upcoming => l10n.scheduled,
     };
 
     final (chipBg, chipFg) = switch (dose.state) {
@@ -434,7 +436,7 @@ class _CalendarDoseRow extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     Text(
-                      '${dose.time.format12h()} • ${dose.medicine.displayMealTiming}',
+                      '${dose.time.format12h()} • ${l10n.mealLabel(dose.medicine.mealTiming, custom: dose.medicine.mealTimingCustom)}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
@@ -471,32 +473,41 @@ class _CalendarDoseRow extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                   icon: const Icon(Icons.check_rounded, size: 17),
-                  label: const Text('Taken'),
+                  label: Text(l10n.markTaken),
                 ),
-              if (!isFuture && (dose.isTaken || dose.isSkipped))
+              if (!isFuture && dose.isTaken)
+                OutlinedButton.icon(
+                  onPressed: onUndo,
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                  icon: const Icon(Icons.close_rounded, size: 16),
+                  label: Text(l10n.notTaken),
+                ),
+              if (!isFuture && dose.isSkipped)
                 OutlinedButton.icon(
                   onPressed: onUndo,
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
                   icon: const Icon(Icons.undo_rounded, size: 16),
-                  label: const Text(AppStrings.undo),
+                  label: Text(l10n.undo),
                 ),
               if (!isFuture && !dose.isSkipped && !dose.isTaken)
-                OutlinedButton(
-                  onPressed: onSkip,
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
-                  child: const Text('Skip'),
+                SizedBox(
+                  width: 140,
+                  child: HoldToSkipButton(
+                    label: l10n.holdToSkip,
+                    onCompleted: onSkip,
+                  ),
                 ),
               OutlinedButton.icon(
                 onPressed: onShiftDose,
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
                 icon: const Icon(Icons.drive_file_move_outline, size: 16),
-                label: const Text('Move day'),
+                label: Text(l10n.moveDay),
               ),
               if (isFuture)
                 OutlinedButton(
                   onPressed: onSkipJustThisDay,
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
-                  child: const Text('Skip this day'),
+                  child: Text(l10n.skipThisDay),
                 ),
             ],
           ),

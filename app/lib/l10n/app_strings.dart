@@ -1,42 +1,477 @@
-/// Centralized UI strings (English now; structured cleanly for future Bengali `bn` toggle).
+import '../core/time/date_key.dart';
+import '../domain/models/medicine.dart';
+
+/// Complete English & natural Bangladeshi Bengali (`বাংলা`) localization layer.
+///
+/// Keeps English digits (`0-9`) for times and dates per user preference while using
+/// warm, everyday Bangladeshi phrasing (never robotic literal translations).
+class AppL10n {
+  const AppL10n(this.localeCode);
+
+  final String localeCode;
+
+  bool get isBangla => localeCode == 'bn';
+
+  static const AppL10n en = AppL10n('en');
+  static const AppL10n bn = AppL10n('bn');
+
+  static AppL10n ofCode(String? code) => code == 'bn' ? bn : en;
+
+  // App identity
+  String get appName => isBangla ? 'ওষুধ রিমাইন্ডার' : 'Medicine Reminder';
+
+  // Bottom navigation
+  String get navToday => isBangla ? 'আজ' : 'Today';
+  String get navCalendar => isBangla ? 'ক্যালেন্ডার' : 'Calendar';
+  String get navMedicines => isBangla ? 'ওষুধ' : 'Medicines';
+  String get navSettings => isBangla ? 'সেটিংস' : 'Settings';
+
+  // Hero status banners
+  String get heroEmptyTitle =>
+      isBangla ? 'এখনো কোনো ওষুধ নেই' : 'No medicines yet';
+  String get heroEmptySubtitle => isBangla
+      ? 'নিচে চাপ দিয়ে সহজেই প্রথম ওষুধ যোগ করুন। "একদিন পর পর" দিয়ে শুরু করতে পারেন।'
+      : 'Tap below to add your first medicine in seconds. Try our Every Other Day template.';
+  String get heroRestTitle => isBangla ? 'আজকে বিরতি' : 'REST DAY';
+  String get heroRestSubtitle => isBangla
+      ? 'আজ কোনো ওষুধ নেই। নিশ্চিন্তে বিশ্রাম নিন।'
+      : 'No medicine scheduled today. Relax and enjoy your day.';
+  String get heroAllDoneTitle => isBangla ? 'সব খাওয়া শেষ' : 'ALL DONE';
+  String get heroAllDoneSubtitle => isBangla
+      ? 'আজকের সব ওষুধ খাওয়া হয়ে গেছে। খুব ভালো!'
+      : 'Every dose for today has been taken. Great job!';
+  String get heroPausedTitle => isBangla ? 'বন্ধ রাখা আছে' : 'PAUSED';
+  String get heroPausedSubtitle => isBangla
+      ? 'সব ওষুধ এখন সাময়িকভাবে বন্ধ আছে।'
+      : 'All scheduled medicines are currently paused.';
+  String get heroTakeTodayTitle => isBangla ? 'আজ ওষুধ আছে' : 'TAKE TODAY';
+  String get heroOverdueTitle => isBangla ? 'এখন খাওয়ার সময়' : 'DOSE DUE NOW';
+  String get heroSkippedTitle =>
+      isBangla ? 'আজ বাদ দেওয়া হয়েছে' : 'SKIPPED TODAY';
+  String get heroAllSkippedSubtitle => isBangla
+      ? 'আজকের ওষুধগুলো বাদ দেওয়া হয়েছে।'
+      : 'All doses for today were skipped.';
+
+  String remainingDoses(int pending, int total) {
+    if (isBangla) {
+      return 'আজ $totalটির মধ্যে $pendingটি ওষুধ বাকি আছে।';
+    }
+    return '$pending of $total dose${total == 1 ? '' : 's'} remaining today.';
+  }
+
+  String pendingWaiting(int pending) {
+    if (isBangla) {
+      return '$pendingটি ওষুধ এখনো খাওয়া হয়নি।';
+    }
+    return '$pending dose${pending == 1 ? '' : 's'} waiting to be taken.';
+  }
+
+  String todaysDosesHeader(int taken, int total) =>
+      isBangla ? 'আজকের ওষুধ ($taken/$total)' : "Today's Doses ($taken/$total)";
+
+  String tomorrowPaused() =>
+      isBangla ? 'কালকে: বন্ধ রাখা আছে' : 'Tomorrow: Paused';
+
+  String tomorrowRest() =>
+      isBangla ? 'কালকে বিরতি (কোনো ওষুধ নেই)' : 'Tomorrow: REST DAY (no medicine)';
+
+  String tomorrowTake(int count) {
+    if (isBangla) return 'কালকে $countটি ওষুধ আছে';
+    return 'Tomorrow: TAKE $count dose${count == 1 ? '' : 's'}';
+  }
+
+  // Dose actions & states
+  String get markTaken => isBangla ? 'খেয়েছি' : 'MARK TAKEN';
+  String get notTaken => isBangla ? 'খাওয়া হয়নি' : 'Not taken';
+  String get takenShort => isBangla ? 'খাওয়া হয়েছে' : 'Taken';
+  String takenAt(String time12) =>
+      isBangla ? 'খাওয়া হয়েছে $time12' : 'Taken $time12';
+  String snoozeMinutes(int min) => isBangla ? 'পরে ($min মি)' : 'Snooze ${min}m';
+  String snoozedUntil(String time12) =>
+      isBangla ? '$time12 পর্যন্ত পরে' : 'Snoozed until $time12';
+  String get snoozed => isBangla ? 'পরে রাখা' : 'Snoozed';
+  String get holdToSkip => isBangla ? 'চেপে বাদ দিন' : 'Hold to skip';
+  String get skip => isBangla ? 'বাদ দিন' : 'Skip';
+  String get skipped => isBangla ? 'বাদ দেওয়া' : 'Skipped';
+  String get undo => isBangla ? 'আগের অবস্থায়' : 'Undo';
+  String get restore => isBangla ? 'ফিরিয়ে আনুন' : 'Restore';
+  String get dueNow => isBangla ? 'দেরি হয়ে গেছে' : 'Due now';
+  String get timeNow => isBangla ? 'এখন সময়' : 'Time now';
+  String get missed => isBangla ? 'মিস হয়েছে' : 'Missed';
+  String get upcoming => isBangla ? 'আসছে' : 'Upcoming';
+  String get scheduled => isBangla ? 'নির্ধারিত' : 'Scheduled';
+  String get movedHere => isBangla ? 'এখানে সরানো হয়েছে' : 'Moved here';
+  String get oneTimeDose => isBangla ? 'একবারের ওষুধ' : 'One-time dose';
+
+  // Toasts
+  String toastMarkedTaken(String name) =>
+      isBangla ? '$name খাওয়া হয়েছে' : '$name marked Taken';
+  String toastUnmarked(String name) =>
+      isBangla ? '$name খাওয়া হয়নি হিসেবে রাখা হয়েছে' : '$name unmarked';
+  String toastSnoozed(int min) =>
+      isBangla ? '$min মিনিট পরে আবার মনে করাবো' : 'Snoozed for $min minutes';
+  String toastSkipped(String name) =>
+      isBangla ? 'আজ $name বাদ দেওয়া হয়েছে' : '$name skipped for today';
+
+  // Quick start templates
+  String get quickStartTitle => isBangla ? 'সহজে শুরু করুন' : 'Quick Start';
+  String get quickStartDesc => isBangla
+      ? 'একদিন খেয়ে পরদিন বাদ — এই নিয়মে আগে থেকেই সাজানো আছে। পরে নিজের মতো বদলাতে পারবেন।'
+      : 'Pre-filled for alternating days (take one day, skip the next). You can customize everything freely.';
+  String get addEveryOtherDay =>
+      isBangla ? 'একদিন পর পর দিয়ে শুরু' : 'Start with Every Other Day';
+  String get createCustomSchedule =>
+      isBangla ? 'নিজের মতো নিয়ম বানান' : 'Create custom schedule';
+  String get thisWeekPattern =>
+      isBangla ? 'এই সপ্তাহের নিয়ম' : "This Week's Pattern";
+
+  // Medicines & Editor
+  String get addMedicine => isBangla ? 'ওষুধ যোগ করুন' : 'Add Medicine';
+  String get editMedicine => isBangla ? 'ওষুধ বদলান' : 'Edit Medicine';
+  String get addBtn => isBangla ? 'যোগ করুন' : 'Add';
+  String get archived => isBangla ? 'আর্কাইভ' : 'Archived';
+  String get holdToEdit => isBangla ? 'চেপে ধরে বদলান' : 'Hold to edit';
+  String get pause => isBangla ? 'বন্ধ রাখুন' : 'Pause';
+  String get resume => isBangla ? 'চালু করুন' : 'Resume';
+  String get paused => isBangla ? 'বন্ধ আছে' : 'Paused';
+  String get alarmTag => isBangla ? 'অ্যালার্ম' : 'Alarm';
+  String get saveMedicine => isBangla ? 'সেভ করুন' : 'Save Medicine';
+  String get saveChanges => isBangla ? 'পরিবর্তন সেভ করুন' : 'Save Changes';
+  String get cancel => isBangla ? 'বাতিল' : 'Cancel';
+  String get close => isBangla ? 'বন্ধ করুন' : 'Close';
+  String get delete => isBangla ? 'মুছে ফেলুন' : 'Delete';
+  String get medicinesHint => isBangla
+      ? 'বিস্তারিত দেখতে কার্ডে চাপুন। বদলাতে "চেপে ধরে বদলান"-এ ধরে রাখুন।'
+      : 'Tap a card to view details. Press & hold "Hold to edit" to make changes safely.';
+  String get archivedHint => isBangla
+      ? 'আর্কাইভ করা ওষুধের পুরনো হিসাব নিরাপদ থাকে।'
+      : 'Archived medicines keep their calendar history safely.';
+  String get noMedicinesYet =>
+      isBangla ? 'এখনো কোনো ওষুধ নেই' : 'No medicines added yet';
+  String get noArchivedMedicines =>
+      isBangla ? 'আর্কাইভে কোনো ওষুধ নেই' : 'No archived medicines';
+
+  // Cadence descriptions
+  String cadenceLabel(Medicine m) {
+    return switch (m.recurrenceType) {
+      RecurrenceType.daily => isBangla ? 'প্রতিদিন' : 'Every day',
+      RecurrenceType.everyNDays when m.intervalDays == 1 =>
+        isBangla ? 'প্রতিদিন' : 'Every day',
+      RecurrenceType.everyNDays when m.intervalDays == 2 =>
+        isBangla ? 'একদিন পর পর' : 'Every other day',
+      RecurrenceType.everyNDays => isBangla
+          ? 'প্রতি ${m.intervalDays} দিন পর'
+          : 'Every ${m.intervalDays} days',
+      RecurrenceType.specificWeekdays => _weekdaysLabel(m.weekdaysMask),
+    };
+  }
+
+  String _weekdaysLabel(int mask) {
+    if (mask == WeekdayMask.all) return isBangla ? 'প্রতিদিন' : 'Every day';
+    final labels = <int>[
+      DateTime.saturday,
+      DateTime.sunday,
+      DateTime.monday,
+      DateTime.tuesday,
+      DateTime.wednesday,
+      DateTime.thursday,
+      DateTime.friday,
+    ];
+    final out = <String>[];
+    for (final wd in labels) {
+      if (WeekdayMask.matches(mask, wd)) out.add(weekdayShort(wd));
+    }
+    if (out.isEmpty) return isBangla ? 'কোনো দিন নেই' : 'No days selected';
+    return out.join(', ');
+  }
+
+  // Meal timings
+  String mealLabel(MealTiming t, {String custom = ''}) {
+    if (t == MealTiming.custom && custom.isNotEmpty) return custom;
+    if (!isBangla) return t.label;
+    return switch (t) {
+      MealTiming.anytime => 'যেকোনো সময়',
+      MealTiming.emptyStomach => 'খালি পেটে',
+      MealTiming.beforeBreakfast => 'সকালের নাস্তার আগে',
+      MealTiming.afterBreakfast => 'সকালের নাস্তার পরে',
+      MealTiming.beforeLunch => 'দুপুরের খাবারের আগে',
+      MealTiming.afterLunch => 'দুপুরের খাবারের পরে',
+      MealTiming.beforeDinner => 'রাতের খাবারের আগে',
+      MealTiming.afterDinner => 'রাতের খাবারের পরে',
+      MealTiming.beforeBed => 'ঘুমানোর আগে',
+      MealTiming.custom => 'নিজের মতো',
+    };
+  }
+
+  String pillShapeLabel(PillShape s) {
+    if (!isBangla) return s.label;
+    return switch (s) {
+      PillShape.tablet => 'ট্যাবলেট',
+      PillShape.capsule => 'ক্যাপসুল',
+      PillShape.round => 'গোল বড়ি',
+      PillShape.drops => 'ড্রপ',
+      PillShape.syrup => 'সিরাপ',
+      PillShape.injection => 'ইনজেকশন',
+      PillShape.inhaler => 'ইনহেলার',
+      PillShape.sachet => 'পাউডার',
+    };
+  }
+
+  // Calendar
+  String get viewMonth => isBangla ? 'মাস' : 'Month';
+  String get viewWeek => isBangla ? 'সপ্তাহ' : 'Week';
+  String get allMedicines => isBangla ? 'সব ওষুধ' : 'All Medicines';
+  String get jumpToToday => isBangla ? 'আজ' : 'Today';
+  String get adherenceTitle => isBangla ? 'মাসের হিসাব' : 'Monthly Adherence';
+  String get reportBtn => isBangla ? 'রিপোর্ট' : 'Report';
+  String get doctorReportTitle =>
+      isBangla ? 'ডাক্তারের জন্য রিপোর্ট' : 'Doctor Visit Summary';
+  String get statTaken => isBangla ? 'খাওয়া' : 'Taken';
+  String get statMissed => isBangla ? 'মিস' : 'Missed';
+  String get statSkipped => isBangla ? 'বাদ' : 'Skipped';
+  String get statRestDays => isBangla ? 'বিরতি দিন' : 'Rest days';
+  String get noDueLabel => isBangla ? 'বাকি নেই' : 'No due';
+  String get currentStreak => isBangla ? 'চলমান ধারা' : 'Current Streak';
+  String get bestStreak => isBangla ? 'সেরা ধারা' : 'Best Streak';
+  String get byMedicine => isBangla ? 'ওষুধ অনুযায়ী' : 'By Medicine';
+  String daysCount(int n) =>
+      isBangla ? '$n দিন' : '$n day${n == 1 ? '' : 's'}';
+  String get legendTaken => isBangla ? 'খাওয়া' : 'Taken';
+  String get legendTake => isBangla ? 'ওষুধ আছে' : 'Take';
+  String get legendPartial => isBangla ? 'আংশিক/বাকি' : 'Partial/Due';
+  String get legendMissed => isBangla ? 'মিস' : 'Missed';
+  String get legendRest => isBangla ? 'বিরতি' : 'Rest';
+  String get legendMoved => isBangla ? 'সরানো' : 'Moved';
+  String get moveDay => isBangla ? 'অন্য দিনে নিন' : 'Move day';
+  String get skipThisDay => isBangla ? 'এই দিন বাদ' : 'Skip this day';
+  String get addExtraDose =>
+      isBangla ? 'এই দিনে একবারের ওষুধ যোগ করুন' : 'Add one-time extra dose on this day';
+  String get restDaySheetNote => isBangla
+      ? 'এই দিনে কোনো ওষুধ নেই। পরের নির্ধারিত দিনে আগের মতোই চলবে।'
+      : 'No medicines scheduled on this day. Your repeating schedule continues normally on the next scheduled day.';
+  String get noDosesSheetNote => isBangla
+      ? 'এই তারিখে কোনো ওষুধ নেই।'
+      : 'No doses scheduled on this date.';
+
+  // Settings
+  String get settingsReliabilityGroup =>
+      isBangla ? 'নির্ভরযোগ্যতা' : 'RELIABILITY';
+  String get phoneChecklistTitle =>
+      isBangla ? 'ফোন সেটআপ চেকলিস্ট' : 'Phone Setup Checklist';
+  String get phoneChecklistSubtitle => isBangla
+      ? 'যেকোনো ফোনে ঠিক সময়ে রিমাইন্ডার পেতে দেখে নিন'
+      : 'Keep reminders reliable on your phone brand';
+  String get backupAndRestore =>
+      isBangla ? 'ব্যাকআপ ও রিস্টোর' : 'BACKUP & RESTORE';
+  String get saveBackupNow =>
+      isBangla ? 'এখনই ব্যাকআপ রাখুন' : 'Save Backup Now';
+  String get saveBackupSubtitle => isBangla
+      ? 'ওষুধ, হিসাব ও ছবি অফলাইনে সেভ থাকে'
+      : 'Saves schedules, history & photos offline';
+  String get restoreFromBackup =>
+      isBangla ? 'ব্যাকআপ থেকে ফিরিয়ে আনুন' : 'Restore from Backup';
+  String get restoreSubtitle => isBangla
+      ? 'অ্যাপ নতুন করে ইনস্টল করলে .json ফাইল বেছে নিন'
+      : 'Pick a saved .json file after reinstalling';
+  String get autoBackupHint => isBangla
+      ? 'প্রতিবার পরিবর্তনের পর Documents/MedicineReminder/ ফোল্ডারে সেভ হয়।'
+      : 'Auto-saved to Documents/MedicineReminder/ after every change.';
+  String lastSavedLabel(String formatted) =>
+      isBangla ? 'শেষ সেভ: $formatted' : 'Last saved: $formatted';
+  String get preferencesGroup => isBangla ? 'পছন্দ' : 'PREFERENCES';
+  String get weekStartsOn =>
+      isBangla ? 'সপ্তাহ শুরু হবে' : 'Calendar week starts on';
+  String get languageLabel => isBangla ? 'ভাষা / Language' : 'Language';
+  String get languageSubtitle => isBangla
+      ? 'অ্যাপ, নোটিফিকেশন ও উইজেট সব বাংলায় চলবে'
+      : 'Applies to app, reminders & home widgets';
+  String appVersionFooter(String version, String build) =>
+      isBangla ? 'অ্যাপ ভার্সন $version ($build)' : 'App Version $version ($build)';
+
+  // Notification & Widget native localization strings (sent inside snapshot/alarms)
+  Map<String, String> nativeWidgetStrings() => <String, String>{
+        'takeToday': isBangla ? 'আজ ওষুধ আছে' : 'TAKE TODAY',
+        'allDone': isBangla ? 'সব শেষ ✓' : 'ALL DONE ✓',
+        'restDay': isBangla ? 'আজকে বিরতি' : 'REST DAY',
+        'paused': isBangla ? 'বন্ধ আছে' : 'PAUSED',
+        'doseDue': isBangla ? 'এখন সময়!' : 'DOSE DUE',
+        'skipped': isBangla ? 'বাদ দেওয়া' : 'SKIPPED',
+        'setUp': isBangla ? 'শুরু করুন' : 'SET UP',
+        'newDay': isBangla ? 'নতুন দিন' : 'NEW DAY',
+        'markTaken': isBangla ? 'খেয়েছি ✓' : 'MARK TAKEN  ✓',
+        'noMedicineToday': isBangla
+            ? 'আজ কোনো ওষুধ নেই'
+            : 'No medicine scheduled today',
+        'allDoneSubtitle': isBangla
+            ? 'আজকের সব ওষুধ খাওয়া শেষ'
+            : 'All doses completed today',
+        'thisWeek': isBangla ? 'এই সপ্তাহ' : 'THIS WEEK',
+        'badgeTake': isBangla ? 'ওষুধ' : 'TAKE',
+        'badgeDone': isBangla ? 'শেষ' : 'DONE',
+        'badgeRest': isBangla ? 'বিরতি' : 'REST',
+        'badgeDue': isBangla ? 'বাকি!' : 'DUE!',
+        'badgeSkip': isBangla ? 'বাদ' : 'SKIP',
+        'badgePause': isBangla ? 'বন্ধ' : 'PAUSE',
+        'badgeOpen': isBangla ? 'খুলুন' : 'OPEN',
+        'tapRefresh': isBangla ? 'ট্যাপ করে আপডেট করুন' : "Tap to refresh today's schedule",
+        'notifTakenBtn': isBangla ? 'খেয়েছি' : 'MARK TAKEN',
+        'notifSnoozePrefix': isBangla ? 'পরে ' : 'Snooze ',
+        'alarmHeader': isBangla ? 'ওষুধ খাওয়ার সময় হয়েছে' : 'TIME FOR YOUR MEDICINE',
+        'alarmPreviewHeader': isBangla ? 'অ্যালার্ম প্রিভিউ' : 'PREVIEW ALARM',
+        'alarmTakenBtn': isBangla ? 'খেয়েছি  ✓' : 'MARK TAKEN  ✓',
+        'alarmSnoozePrefix': isBangla ? 'পরে মনে করাও ' : 'Snooze ',
+        'emptySchedule': isBangla ? 'ওষুধ যোগ করতে ট্যাপ করুন' : 'Tap to add your first medicine',
+        'restDayRow': isBangla ? 'আজকে বিরতি — কোনো ওষুধ নেই' : 'REST DAY — No medicine today',
+      };
+
+  // Dates & Weekdays (keeps English digits 0-9!)
+  String weekdayShort(int dartWeekday) {
+    if (!isBangla) {
+      const enDays = <String>['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      return enDays[dartWeekday - 1];
+    }
+    const bnDays = <String>['সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি', 'রবি'];
+    return bnDays[dartWeekday - 1];
+  }
+
+  String weekdayCompact2(int dartWeekday) {
+    if (!isBangla) return weekdayShort(dartWeekday).substring(0, 2);
+    const bn2 = <String>['সো', 'ম', 'বু', 'বৃ', 'শু', 'শ', 'র'];
+    return bn2[dartWeekday - 1];
+  }
+
+  String weekdayFull(int dartWeekday) {
+    if (!isBangla) {
+      const enDays = <String>[
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday',
+      ];
+      return enDays[dartWeekday - 1];
+    }
+    const bnDays = <String>[
+      'সোমবার',
+      'মঙ্গলবার',
+      'বুধবার',
+      'বৃহস্পতিবার',
+      'শুক্রবার',
+      'শনিবার',
+      'রবিবার',
+    ];
+    return bnDays[dartWeekday - 1];
+  }
+
+  String monthFull(int month) {
+    if (!isBangla) {
+      const m = <String>[
+        'January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December',
+      ];
+      return m[month - 1];
+    }
+    const m = <String>[
+      'জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন',
+      'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর',
+    ];
+    return m[month - 1];
+  }
+
+  String monthShort(int month) {
+    if (!isBangla) {
+      const m = <String>[
+        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      ];
+      return m[month - 1];
+    }
+    return monthFull(month);
+  }
+
+  String monthYear(int year, int month) => '${monthFull(month)} $year';
+
+  String fullDate(DateKey d) =>
+      '${weekdayFull(d.weekday)}, ${d.day} ${monthFull(d.month)} ${d.year}';
+
+  String shortDateWithDay(DateKey d) =>
+      '${weekdayShort(d.weekday)}, ${d.day} ${monthShort(d.month)}';
+
+  String relativeLabel(DateKey date, DateKey today) {
+    final diff = today.daysUntil(date);
+    if (isBangla) {
+      return switch (diff) {
+        0 => 'আজ',
+        -1 => 'গতকাল',
+        1 => 'আগামীকাল',
+        _ => shortDateWithDay(date),
+      };
+    }
+    return switch (diff) {
+      0 => 'Today',
+      -1 => 'Yesterday',
+      1 => 'Tomorrow',
+      _ => shortDateWithDay(date),
+    };
+  }
+
+  List<String> weekHeaders(WeekStartDay start) {
+    return List<String>.generate(7, (i) {
+      final wd = ((start.dartWeekday - 1 + i) % 7) + 1;
+      return weekdayShort(wd);
+    });
+  }
+
+  String weekStartOptionLabel(WeekStartDay d) {
+    if (!isBangla) {
+      return switch (d) {
+        WeekStartDay.saturday => 'Sat',
+        WeekStartDay.sunday => 'Sun',
+        WeekStartDay.monday => 'Mon',
+      };
+    }
+    return switch (d) {
+      WeekStartDay.saturday => 'শনি',
+      WeekStartDay.sunday => 'রবি',
+      WeekStartDay.monday => 'সোম',
+    };
+  }
+}
+
+/// Backward-compatible constant aliases for static labels/fallbacks.
 abstract final class AppStrings {
   static const appName = 'Medicine Reminder';
   static const appSubtitle = 'Simple daily & alternating schedule';
-
-  // Navigation
   static const navToday = 'Today';
   static const navCalendar = 'Calendar';
   static const navMedicines = 'Medicines';
   static const navSettings = 'Settings';
-
-  // Hero status banners
   static const heroEmptyTitle = 'No medicines yet';
   static const heroEmptySubtitle =
       'Tap below to add your first medicine in seconds. Try our Every Other Day template.';
   static const heroRestTitle = 'REST DAY';
-  static const heroRestSubtitle = 'No medicine scheduled today. Relax and enjoy your day.';
+  static const heroRestSubtitle =
+      'No medicine scheduled today. Relax and enjoy your day.';
   static const heroAllDoneTitle = 'ALL DONE';
-  static const heroAllDoneSubtitle = 'Every dose for today has been taken. Great job!';
+  static const heroAllDoneSubtitle =
+      'Every dose for today has been taken. Great job!';
   static const heroPausedTitle = 'PAUSED';
-  static const heroPausedSubtitle = 'All scheduled medicines are currently paused.';
+  static const heroPausedSubtitle =
+      'All scheduled medicines are currently paused.';
   static const heroTakeTodayTitle = 'TAKE TODAY';
   static const heroOverdueTitle = 'DOSE DUE NOW';
   static const heroSkippedTitle = 'SKIPPED TODAY';
-
-  // Dose actions
   static const markTaken = 'MARK TAKEN';
   static const takenShort = 'Taken';
   static const snooze = 'Snooze';
   static const skip = 'Skip';
   static const undo = 'Undo';
   static const restore = 'Restore';
-
-  // Quick templates
   static const addEveryOtherDay = 'Start with Every Other Day';
   static const addMedicine = 'Add Medicine';
   static const editMedicine = 'Edit Medicine';
-
-  // Meal timings
   static const mealAnytime = 'Anytime';
   static const mealEmptyStomach = 'Empty stomach';
   static const mealBeforeBreakfast = 'Before breakfast';
@@ -47,19 +482,14 @@ abstract final class AppStrings {
   static const mealAfterDinner = 'After dinner';
   static const mealBeforeBed = 'Before bed';
   static const mealCustom = 'Custom';
-
-  // Calendar
   static const viewMonth = 'Month';
   static const viewWeek = 'Week';
   static const allMedicines = 'All Medicines';
   static const jumpToToday = 'Today';
   static const adherenceTitle = 'Monthly Adherence';
   static const doctorReportTitle = 'Doctor Visit Summary';
-
-  // Settings
   static const backupAndRestore = 'Backup & Restore';
   static const phoneChecklistTitle = 'Phone Setup Checklist';
-  static const phoneChecklistSubtitle = 'Keep reminders reliable on Tecno / Android 12';
-  static const widgetGuideTitle = 'Home Screen Widgets';
-  static const widgetGuideSubtitle = 'Add status & quick check-off cards to home screen';
+  static const phoneChecklistSubtitle =
+      'Keep reminders reliable on your phone brand';
 }

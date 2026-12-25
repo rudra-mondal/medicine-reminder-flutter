@@ -179,6 +179,10 @@ class MedicineActionReceiver : BroadcastReceiver() {
             Notification.Builder(context)
         }
 
+        val strMap = SnapshotStore.readSnapshot(context)?.optJSONObject("strings")
+        val takenLabel = strMap?.optString("notifTakenBtn", "MARK TAKEN")?.ifBlank { "MARK TAKEN" } ?: "MARK TAKEN"
+        val snoozePrefix = strMap?.optString("notifSnoozePrefix", "Snooze ")?.ifBlank { "Snooze " } ?: "Snooze "
+
         builder
             .setSmallIcon(R.drawable.ic_stat_pill)
             .setContentTitle(title)
@@ -191,10 +195,10 @@ class MedicineActionReceiver : BroadcastReceiver() {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_REMINDER)
             .addAction(
-                Notification.Action.Builder(null, "MARK TAKEN", takenIntent).build(),
+                Notification.Action.Builder(null, takenLabel, takenIntent).build(),
             )
             .addAction(
-                Notification.Action.Builder(null, "Snooze ${snoozeMin}m", snoozeIntent).build(),
+                Notification.Action.Builder(null, "${snoozePrefix}${snoozeMin}m", snoozeIntent).build(),
             )
 
         if (fullScreen) {

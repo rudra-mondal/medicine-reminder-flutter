@@ -178,7 +178,7 @@ void main() {
   });
 
   group('WidgetSnapshotBuilder', () {
-    test('builds compact snapshot honoring Saturday week start and alternating Tomorrow label', () {
+    test('builds compact v2 snapshot without tomorrowSummary, honoring Saturday week start and native strings', () {
       final med = _med();
       final jsonStr = WidgetSnapshotBuilder.buildJson(
         medicines: <Medicine>[med],
@@ -188,13 +188,38 @@ void main() {
         now: DateTime(2026, 12, 25, 8, 0),
       );
       final map = jsonDecode(jsonStr) as Map<String, Object?>;
+      expect(map['schemaVersion'], 2);
+      expect(map['localeCode'], 'en');
       expect(map['todayStatus'], 'takeToday');
-      expect(map['tomorrowSummary'], 'Tomorrow: REST DAY');
+      expect(map.containsKey('tomorrowSummary'), isFalse);
+      expect(map['strings'], isA<Map<Object?, Object?>>());
       final strip = map['weekStrip'] as List<Object?>;
       expect(strip.length, 7);
       expect((strip.first as Map<Object?, Object?>)['dayLabel3'], 'Sat');
       expect((strip.last as Map<Object?, Object?>)['isToday'], isTrue); // Fri
       expect(jsonStr.length, lessThan(4096));
+    });
+
+    test('emits native Bangladeshi Bengali strings keeping English digits in v2 snapshot', () {
+      final med = _med();
+      final jsonStr = WidgetSnapshotBuilder.buildJson(
+        medicines: <Medicine>[med],
+        overrides: const <DayOverride>[],
+        logs: const <DoseLog>[],
+        settings: const AppSettings(
+          weekStartDay: WeekStartDay.saturday,
+          localeCode: 'bn',
+        ),
+        now: DateTime(2026, 12, 25, 8, 0),
+      );
+      final map = jsonDecode(jsonStr) as Map<String, Object?>;
+      expect(map['localeCode'], 'bn');
+      final strings = (map['strings']! as Map<Object?, Object?>);
+      expect(strings['takeToday'], 'আজ ওষুধ আছে');
+      expect(strings['restDay'], 'আজকে বিরতি');
+      expect(strings['markTaken'], 'খেয়েছি ✓');
+      expect(map['todayDisplay'].toString(), contains('25'));
+      expect(jsonStr.length, lessThan(6144));
     });
   });
 }

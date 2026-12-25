@@ -12,7 +12,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:letterSpacing="0.08"
-        android:text="TODAY"
+        android:text="FRI, 25 DEC"
         android:textColor="@color/mr_ink_secondary"
         android:textSize="10sp"
         android:textStyle="bold" />
@@ -21,23 +21,48 @@
         android:id="@+id/ts_headline"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:maxLines="1"
+        android:ellipsize="end"
         android:text="TAKE TODAY"
         android:textColor="@color/mr_teal_dark"
-        android:textSize="19sp"
+        android:textSize="17sp"
         android:textStyle="bold" />
 
     <TextView
-        android:id="@+id/ts_subtitle"
+        android:id="@+id/ts_med_name"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="8dp"
         android:ellipsize="end"
-        android:maxLines="2"
-        android:text="Morning medicine • 9:00 AM"
+        android:maxLines="1"
+        android:text="VITAMINE"
+        android:textColor="@color/mr_ink"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/ts_med_time"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="10:26 AM"
+        android:textColor="@color/mr_teal"
+        android:textSize="12sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/ts_med_meta"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="1dp"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:text="1 tablet • After breakfast"
         android:textColor="@color/mr_ink_secondary"
-        android:textSize="12sp" />
+        android:textSize="11sp" />
 
     <TextView
         android:layout_width="0dp"
@@ -47,7 +72,7 @@
     <TextView
         android:id="@+id/ts_btn_taken"
         android:layout_width="match_parent"
-        android:layout_height="38dp"
+        android:layout_height="40dp"
         android:layout_marginTop="8dp"
         android:background="@drawable/widget_btn_primary"
         android:gravity="center"

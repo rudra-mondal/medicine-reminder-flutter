@@ -2,17 +2,18 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/date_formatters.dart';
 import '../../domain/models/dose_slot.dart';
-import '../../l10n/app_strings.dart';
 import '../../state/app_controller.dart';
 import '../common/pill_badge.dart';
 
-/// Clean single-dose card designed for effortless single-tap check-off by Mom.
+/// Clean single-dose card: single-tap Taken -> toggles to "Not taken" (no Undo on Taken),
+/// Hold-to-skip (1.2s + haptic), and keeps Undo on Skipped cards.
 class DoseActionCard extends StatelessWidget {
   const DoseActionCard({
     super.key,
     required this.dose,
     required this.controller,
     required this.onMarkTaken,
+    required this.onUnmark,
     required this.onSnooze,
     required this.onSkip,
     required this.onUndo,
@@ -21,35 +22,39 @@ class DoseActionCard extends StatelessWidget {
   final ScheduledDoseInstance dose;
   final AppController controller;
   final VoidCallback onMarkTaken;
+  final VoidCallback onUnmark;
   final VoidCallback onSnooze;
   final VoidCallback onSkip;
   final VoidCallback onUndo;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = controller.l10n;
     final (badgeBg, badgeFg, badgeText) = switch (dose.state) {
       DoseState.taken => (
           AppColors.emeraldSoft,
           AppColors.emeraldDark,
           dose.log != null
-              ? 'Taken ${DateFormatters.timeFromMs(dose.log!.actionAtMs)}'
-              : 'Taken',
+              ? l10n.takenAt(DateFormatters.timeFromMs(dose.log!.actionAtMs))
+              : l10n.takenShort,
         ),
-      DoseState.skipped => (AppColors.slateSoft, AppColors.slate, 'Skipped'),
-      DoseState.overdue => (AppColors.redSoft, AppColors.red, 'Due now'),
-      DoseState.missed => (AppColors.redSoft, AppColors.red, 'Missed'),
+      DoseState.skipped => (AppColors.slateSoft, AppColors.slate, l10n.skipped),
+      DoseState.overdue => (AppColors.redSoft, AppColors.red, l10n.dueNow),
+      DoseState.missed => (AppColors.redSoft, AppColors.red, l10n.missed),
       DoseState.snoozed => (
           AppColors.amberSoft,
           AppColors.amber,
           dose.log?.snoozeUntilMs != null
-              ? 'Snoozed until ${DateFormatters.timeFromMs(dose.log!.snoozeUntilMs!)}'
-              : 'Snoozed',
+              ? l10n.snoozedUntil(
+                  DateFormatters.timeFromMs(dose.log!.snoozeUntilMs!),
+                )
+              : l10n.snoozed,
         ),
-      DoseState.due => (AppColors.tealSoft, AppColors.tealDark, 'Time now'),
+      DoseState.due => (AppColors.tealSoft, AppColors.tealDark, l10n.timeNow),
       DoseState.upcoming => (
           AppColors.surfaceMuted,
           AppColors.inkSecondary,
-          'Upcoming',
+          l10n.upcoming,
         ),
     };
 
@@ -117,7 +122,7 @@ class DoseActionCard extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
                         Text(
-                          '• ${dose.medicine.displayMealTiming}',
+                          '• ${l10n.mealLabel(dose.medicine.mealTiming, custom: dose.medicine.mealTimingCustom)}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -154,9 +159,9 @@ class DoseActionCard extends StatelessWidget {
                     color: AppColors.indigoSoft,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Text(
-                    'Moved here',
-                    style: TextStyle(
+                  child: Text(
+                    l10n.movedHere,
+                    style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: AppColors.indigo,
@@ -170,9 +175,9 @@ class DoseActionCard extends StatelessWidget {
                     color: AppColors.amberSoft,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Text(
-                    'One-time dose',
-                    style: TextStyle(
+                  child: Text(
+                    l10n.oneTimeDose,
+                    style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: AppColors.amber,
@@ -182,13 +187,22 @@ class DoseActionCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          if (dose.isTaken || dose.isSkipped)
+          if (dose.isTaken)
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton.icon(
+                onPressed: onUnmark,
+                icon: const Icon(Icons.close_rounded, size: 18),
+                label: Text(l10n.notTaken),
+              ),
+            )
+          else if (dose.isSkipped)
             Align(
               alignment: Alignment.centerRight,
               child: OutlinedButton.icon(
                 onPressed: onUndo,
                 icon: const Icon(Icons.undo_rounded, size: 18),
-                label: const Text(AppStrings.undo),
+                label: Text(l10n.undo),
               ),
             )
           else
@@ -203,7 +217,7 @@ class DoseActionCard extends StatelessWidget {
                     minimumSize: const Size.fromHeight(54),
                   ),
                   icon: const Icon(Icons.check_circle_rounded, size: 22),
-                  label: const Text(AppStrings.markTaken),
+                  label: Text(l10n.markTaken),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -213,16 +227,17 @@ class DoseActionCard extends StatelessWidget {
                         onPressed: onSnooze,
                         icon: const Icon(Icons.snooze_rounded, size: 18),
                         label: Text(
-                          '${AppStrings.snooze} ${dose.medicine.alertPolicy.snoozeMinutes}m',
+                          l10n.snoozeMinutes(dose.medicine.alertPolicy.snoozeMinutes),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: onSkip,
-                        icon: const Icon(Icons.skip_next_rounded, size: 18),
-                        label: const Text(AppStrings.skip),
+                      child: HoldToSkipButton(
+                        label: l10n.holdToSkip,
+                        onCompleted: onSkip,
                       ),
                     ),
                   ],

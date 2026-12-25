@@ -155,4 +155,28 @@ class ActionLogModelsTest {
         assertEquals(1, rem.length())
         assertEquals("a2", rem.getJSONObject(0).getString("actionId"))
     }
+
+    @Test
+    fun patchSnapshotForAction_preservesLocaleAndStringsMap() {
+        val snapObj = JSONObject(sampleSnapshot())
+            .put("localeCode", "bn")
+            .put(
+                "strings",
+                JSONObject()
+                    .put("takeToday", "আজ ওষুধ আছে")
+                    .put("markTaken", "খেয়েছি ✓"),
+            )
+        val patched = ActionLogModels.patchSnapshotForAction(
+            rawSnapshot = snapObj.toString(),
+            medicineId = "med-1",
+            dateIso = "2026-12-25",
+            timeIso = "09:00",
+            status = "taken",
+            timestampMs = 5000L,
+        )
+        val out = JSONObject(patched!!)
+        assertEquals("bn", out.getString("localeCode"))
+        assertEquals("খেয়েছি ✓", out.getJSONObject("strings").getString("markTaken"))
+        assertEquals("allTaken", out.getString("todayStatus"))
+    }
 }

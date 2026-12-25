@@ -4,11 +4,9 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/date_formatters.dart';
 import '../../core/time/date_key.dart';
-import '../../l10n/app_strings.dart';
 import '../../state/app_controller.dart';
 import '../common/pill_badge.dart';
 import 'phone_setup_checklist.dart';
-import 'widget_guide_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.controller});
@@ -18,9 +16,11 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = controller.settings;
+    final l10n = controller.l10n;
+    final v = controller.appVersion;
     final backupLabel = s.lastBackupAtMs == null
-        ? 'Auto-saved to Documents/MedicineReminder/ after every change.'
-        : 'Last saved: ${DateFormatters.dateTimeFromMs(s.lastBackupAtMs!)}';
+        ? l10n.autoBackupHint
+        : l10n.lastSavedLabel(DateFormatters.dateTimeFromMs(s.lastBackupAtMs!));
 
     return Scaffold(
       body: SafeArea(
@@ -28,12 +28,12 @@ class SettingsScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: <Widget>[
             Text(
-              AppStrings.navSettings,
+              l10n.navSettings,
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 16),
             _MenuGroup(
-              title: 'Reliability & Widgets',
+              title: l10n.settingsReliabilityGroup,
               children: <Widget>[
                 ListTile(
                   leading: const _LeadingIcon(
@@ -41,8 +41,8 @@ class SettingsScreen extends StatelessWidget {
                     color: AppColors.emerald,
                     bg: AppColors.emeraldSoft,
                   ),
-                  title: const Text(AppStrings.phoneChecklistTitle),
-                  subtitle: const Text(AppStrings.phoneChecklistSubtitle),
+                  title: Text(l10n.phoneChecklistTitle),
+                  subtitle: Text(l10n.phoneChecklistSubtitle),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -51,27 +51,11 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-                const Divider(indent: 68),
-                ListTile(
-                  leading: const _LeadingIcon(
-                    icon: Icons.widgets_rounded,
-                    color: AppColors.teal,
-                    bg: AppColors.tealSoft,
-                  ),
-                  title: const Text(AppStrings.widgetGuideTitle),
-                  subtitle: const Text(AppStrings.widgetGuideSubtitle),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const WidgetGuideScreen(),
-                    ),
-                  ),
-                ),
               ],
             ),
             const SizedBox(height: 14),
             _MenuGroup(
-              title: AppStrings.backupAndRestore,
+              title: l10n.backupAndRestore,
               children: <Widget>[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
@@ -86,21 +70,28 @@ class SettingsScreen extends StatelessWidget {
                     color: AppColors.teal,
                     bg: AppColors.tealSoft,
                   ),
-                  title: const Text('Save Backup Now'),
-                  subtitle: const Text('Saves schedules, history & photos offline'),
+                  title: Text(l10n.saveBackupNow),
+                  subtitle: Text(l10n.saveBackupSubtitle),
                   onTap: () async {
                     final saved =
                         await controller.exportBackupNow(manualTimestamp: true);
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          saved != null
-                              ? 'Saved offline to $saved'
-                              : 'Could not save backup right now.',
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          duration: const Duration(seconds: 2),
+                          content: Text(
+                            saved != null
+                                ? (l10n.isBangla
+                                    ? 'অফলাইনে সেভ হয়েছে'
+                                    : 'Saved offline to $saved')
+                                : (l10n.isBangla
+                                    ? 'এখন ব্যাকআপ রাখা যায়নি'
+                                    : 'Could not save backup right now.'),
+                          ),
                         ),
-                      ),
-                    );
+                      );
                   },
                 ),
                 const Divider(indent: 68),
@@ -110,24 +101,24 @@ class SettingsScreen extends StatelessWidget {
                     color: AppColors.indigo,
                     bg: AppColors.indigoSoft,
                   ),
-                  title: const Text('Restore from Backup'),
-                  subtitle: const Text('Pick a saved .json file after reinstalling'),
+                  title: Text(l10n.restoreFromBackup),
+                  subtitle: Text(l10n.restoreSubtitle),
                   onTap: () => _pickAndRestoreBackup(context),
                 ),
               ],
             ),
             const SizedBox(height: 14),
             _MenuGroup(
-              title: 'Preferences',
+              title: l10n.preferencesGroup,
               children: <Widget>[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      const Text(
-                        'Calendar week starts on',
-                        style: TextStyle(
+                      Text(
+                        l10n.weekStartsOn,
+                        style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                           color: AppColors.ink,
@@ -135,10 +126,19 @@ class SettingsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       SegmentedButton<WeekStartDay>(
-                        segments: const <ButtonSegment<WeekStartDay>>[
-                          ButtonSegment(value: WeekStartDay.saturday, label: Text('Sat')),
-                          ButtonSegment(value: WeekStartDay.sunday, label: Text('Sun')),
-                          ButtonSegment(value: WeekStartDay.monday, label: Text('Mon')),
+                        segments: <ButtonSegment<WeekStartDay>>[
+                          ButtonSegment(
+                            value: WeekStartDay.saturday,
+                            label: Text(l10n.weekStartOptionLabel(WeekStartDay.saturday)),
+                          ),
+                          ButtonSegment(
+                            value: WeekStartDay.sunday,
+                            label: Text(l10n.weekStartOptionLabel(WeekStartDay.sunday)),
+                          ),
+                          ButtonSegment(
+                            value: WeekStartDay.monday,
+                            label: Text(l10n.weekStartOptionLabel(WeekStartDay.monday)),
+                          ),
                         ],
                         selected: <WeekStartDay>{s.weekStartDay},
                         onSelectionChanged: (sel) => controller.updateSettings(
@@ -149,21 +149,66 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
                 const Divider(),
-                const ListTile(
-                  leading: _LeadingIcon(
-                    icon: Icons.translate_rounded,
-                    color: AppColors.slate,
-                    bg: AppColors.slateSoft,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          const _LeadingIcon(
+                            icon: Icons.translate_rounded,
+                            color: AppColors.teal,
+                            bg: AppColors.tealSoft,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  l10n.languageLabel,
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.ink,
+                                  ),
+                                ),
+                                Text(
+                                  l10n.languageSubtitle,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          segments: const <ButtonSegment<String>>[
+                            ButtonSegment<String>(value: 'en', label: Text('English')),
+                            ButtonSegment<String>(value: 'bn', label: Text('বাংলা')),
+                          ],
+                          selected: <String>{s.localeCode},
+                          onSelectionChanged: (sel) {
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            controller.updateSettings(
+                              s.copyWith(localeCode: sel.first),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                  title: Text('Language'),
-                  subtitle: Text('English (Bengali support ready for future toggle)'),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 24),
             Center(
               child: Text(
-                'Medicine Reminder v1.0.0\n100% Offline • Mondal Labs\ncom.mondallabs.medicinereminder',
+                l10n.appVersionFooter(v.versionName, v.buildNumber),
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
@@ -175,6 +220,7 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Future<void> _pickAndRestoreBackup(BuildContext context) async {
+    final l10n = controller.l10n;
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -188,43 +234,73 @@ class SettingsScreen extends StatelessWidget {
 
       await verified.when(
         err: (err) async {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(err.message)),
-          );
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                duration: const Duration(seconds: 2),
+                content: Text(err.message),
+              ),
+            );
         },
         ok: (env) async {
           final p = env.payload;
           final ok = await showConfirmDialog(
             context,
-            title: 'Restore backup?',
-            message:
-                'Found ${p.medicines.length} medicine(s), ${p.doseLogs.length} log(s), '
-                '${p.overrides.length} one-day change(s), and ${p.photosBase64.length} photo(s).\n\n'
-                'A safety copy of your current data will be saved before restoring.',
-            confirmLabel: 'Restore',
+            title: l10n.isBangla ? 'ব্যাকআপ ফিরিয়ে আনবেন?' : 'Restore backup?',
+            message: l10n.isBangla
+                ? 'পাওয়া গেছে: ${p.medicines.length}টি ওষুধ, ${p.doseLogs.length}টি লগ, ${p.photosBase64.length}টি ছবি। আগে বর্তমান ডেটার একটি নিরাপদ কপি রাখা হবে।'
+                : 'Found ${p.medicines.length} medicine(s), ${p.doseLogs.length} log(s), '
+                    '${p.overrides.length} one-day change(s), and ${p.photosBase64.length} photo(s).\n\n'
+                    'A safety copy of your current data will be saved before restoring.',
+            confirmLabel: l10n.restore,
+            cancelLabel: l10n.cancel,
           );
           if (!ok || !context.mounted) return;
           final applied = await controller.restoreFromJson(raw);
           if (!context.mounted) return;
           applied.when(
             ok: (_) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Backup restored safely!')),
-              );
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    duration: const Duration(seconds: 2),
+                    content: Text(
+                      l10n.isBangla
+                          ? 'ব্যাকআপ সফলভাবে ফিরিয়ে আনা হয়েছে!'
+                          : 'Backup restored safely!',
+                    ),
+                  ),
+                );
             },
             err: (e) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(e.message)),
-              );
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  SnackBar(
+                    duration: const Duration(seconds: 2),
+                    content: Text(e.message),
+                  ),
+                );
             },
           );
         },
       );
     } on Object {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not read the selected file.')),
-        );
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text(
+                l10n.isBangla
+                    ? 'ফাইলটি পড়া যায়নি।'
+                    : 'Could not read the selected file.',
+              ),
+            ),
+          );
       }
     }
   }
@@ -250,7 +326,7 @@ class _MenuGroup extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
             child: Text(
-              title.toUpperCase(),
+              title,
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,

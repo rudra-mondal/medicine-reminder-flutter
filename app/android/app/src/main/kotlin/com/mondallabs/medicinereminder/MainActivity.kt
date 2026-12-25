@@ -31,6 +31,10 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "getAppVersion" -> {
+                        val info = readPackageVersion()
+                        result.success(info)
+                    }
                     "syncAlarms" -> {
                         val json = call.argument<String>("alarmsJson") ?: "[]"
                         val midnightMs = call.argument<Long>("midnightAtMs")
@@ -119,6 +123,14 @@ class MainActivity : FlutterActivity() {
 
     private fun sendTestNotification() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val snap = SnapshotStore.readSnapshot(this)
+        val isBn = snap?.optString("localeCode", "en") == "bn"
+        val title = if (isBn) "ওষুধ রিমাইন্ডার কাজ করছে!" else "Medicine Reminder is working!"
+        val body = if (isBn) {
+            "আপনার ফোনে নোটিফিকেশন ঠিকভাবে চালু আছে।"
+        } else {
+            "Notifications are set up properly on this phone."
+        }
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, AlarmScheduler.CHANNEL_STANDARD)
         } else {
@@ -127,8 +139,8 @@ class MainActivity : FlutterActivity() {
         }
         val notif = builder
             .setSmallIcon(R.drawable.ic_stat_pill)
-            .setContentTitle("Medicine Reminder is working!")
-            .setContentText("Notifications are set up properly on this phone.")
+            .setContentTitle(title)
+            .setContentText(body)
             .setAutoCancel(true)
             .setColor(0xFF0D7C72.toInt())
             .build()
@@ -145,8 +157,16 @@ class MainActivity : FlutterActivity() {
         content: String,
         mimeType: String,
     ): String? {
-        val safeName = filename.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        val safeSub = subfolder.replace(Regex("[^a-zA-Z0-9/_-]"), "").trim('/')
+        val safeName = filename
+            .replace(Regex("\\.\\.+"), ".")
+            .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            .trimStart('.')
+            .ifBlank { "export.json" }
+        val safeSub = subfolder
+            .replace("..", "")
+            .replace(Regex("[^a-zA-Z0-9/_-]"), "")
+            .trim('/')
+            .ifBlank { "MedicineReminder" }
         val relativePath = "${Environment.DIRECTORY_DOCUMENTS}/$safeSub/"
 
         return try {
@@ -154,7 +174,6 @@ class MainActivity : FlutterActivity() {
                 val resolver = contentResolver
                 val collection = MediaStore.Files.getContentUri("external")
 
-                // Try replacing our own previously created file with the same name first.
                 val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
                 val args = arrayOf(safeName, relativePath)
                 try {
@@ -170,14 +189,25 @@ class MainActivity : FlutterActivity() {
                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                 }
                 val uri = resolver.insert(collection, values) ?: return null
-                resolver.openOutputStream(uri)?.use { stream ->
-                    stream.write(content.toByteArray(Charsets.UTF_8))
-                    stream.flush()
+                try {
+                    val out = resolver.openOutputStream(uri)
+                        ?: throw java.io.IOException("Output stream unavailable")
+                    out.use { stream ->
+                        stream.write(content.toByteArray(Charsets.UTF_8))
+                        stream.flush()
+                    }
+                    values.clear()
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    resolver.update(uri, values, null, null)
+                    "$relativePath$safeName"
+                } catch (_: Throwable) {
+                    // Clean up dangling IS_PENDING record so 0-byte ghost files never remain.
+                    try {
+                        resolver.delete(uri, null, null)
+                    } catch (_: Throwable) {
+                    }
+                    null
                 }
-                values.clear()
-                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                resolver.update(uri, values, null, null)
-                "$relativePath$safeName"
             } else {
                 val dir = File(
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
@@ -193,7 +223,34 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun readPackageVersion(): Map<String, String> {
+        return try {
+            @Suppress("DEPRECATION")
+            val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packageManager.getPackageInfo(
+                    packageName,
+                    android.content.pm.PackageManager.PackageInfoFlags.of(0),
+                )
+            } else {
+                packageManager.getPackageInfo(packageName, 0)
+            }
+            val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                pi.longVersionCode.toString()
+            } else {
+                @Suppress("DEPRECATION")
+                pi.versionCode.toString()
+            }
+            mapOf(
+                "versionName" to (pi.versionName ?: "1.0.0"),
+                "buildNumber" to code,
+            )
+        } catch (_: Throwable) {
+            mapOf("versionName" to "1.0.0", "buildNumber" to "1")
+        }
+    }
+
     private fun openTargetSetting(target: String): Boolean {
+        val mfr = Build.MANUFACTURER.lowercase()
         val intents = when (target) {
             "notifications" -> listOf(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -215,38 +272,103 @@ class MainActivity : FlutterActivity() {
                 },
                 Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
             )
-            "autostart" -> listOf(
-                // Tecno / Infinix / Transsion Phone Master Auto-start candidates
-                Intent().setComponent(
-                    ComponentName(
-                        "com.transsion.phonemaster",
-                        "com.cyin.himgr.autostart.AutoStartActivity",
+            "autostart" -> when {
+                mfr.contains("xiaomi") || mfr.contains("redmi") || mfr.contains("poco") -> listOf(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.miui.securitycenter",
+                            "com.miui.permcenter.autostart.AutoStartManagementActivity",
+                        ),
                     ),
-                ),
-                Intent().setComponent(
-                    ComponentName(
-                        "com.transsion.phonemaster",
-                        "com.transsion.phonemaster.module.autostart.AutoStartActivity",
+                    appDetailsIntent(),
+                )
+                mfr.contains("oppo") || mfr.contains("realme") || mfr.contains("oneplus") -> listOf(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.coloros.safecenter",
+                            "com.coloros.safecenter.startupapp.StartupAppListActivity",
+                        ),
                     ),
-                ),
-                Intent().setComponent(
-                    ComponentName(
-                        "com.transsion.power",
-                        "com.transsion.power.PowerMainActivity",
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.oplus.battery",
+                            "com.oplus.powermanager.fuelgaue.PowerUsageModelActivity",
+                        ),
                     ),
-                ),
-                packageManager.getLaunchIntentForPackage("com.transsion.phonemaster")
-                    ?: appDetailsIntent(),
-            )
-            "power_marathon" -> listOf(
-                Intent().setComponent(
-                    ComponentName(
-                        "com.transsion.power",
-                        "com.transsion.power.PowerMainActivity",
+                    appDetailsIntent(),
+                )
+                mfr.contains("vivo") || mfr.contains("iqoo") -> listOf(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.iqoo.secure",
+                            "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager",
+                        ),
                     ),
-                ),
-                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
-            )
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.vivo.permissionmanager",
+                            "com.vivo.permissionmanager.activity.BgStartUpManagerActivity",
+                        ),
+                    ),
+                    appDetailsIntent(),
+                )
+                mfr.contains("samsung") -> listOf(
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                    appDetailsIntent(),
+                )
+                else -> listOf(
+                    // Tecno / Infinix / Itel (Transsion Phone Master)
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.transsion.phonemaster",
+                            "com.cyin.himgr.autostart.AutoStartActivity",
+                        ),
+                    ),
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.transsion.phonemaster",
+                            "com.transsion.phonemaster.module.autostart.AutoStartActivity",
+                        ),
+                    ),
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.transsion.power",
+                            "com.transsion.power.PowerMainActivity",
+                        ),
+                    ),
+                    packageManager.getLaunchIntentForPackage("com.transsion.phonemaster")
+                        ?: appDetailsIntent(),
+                )
+            }
+            "power_marathon" -> when {
+                mfr.contains("xiaomi") || mfr.contains("redmi") || mfr.contains("poco") -> listOf(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.miui.powerkeeper",
+                            "com.miui.powerkeeper.ui.HiddenAppsConfigActivity",
+                        ),
+                    ),
+                    appDetailsIntent(),
+                )
+                mfr.contains("samsung") -> listOf(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.samsung.android.lool",
+                            "com.samsung.android.sm.battery.ui.BatteryActivity",
+                        ),
+                    ),
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                )
+                else -> listOf(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.transsion.power",
+                            "com.transsion.power.PowerMainActivity",
+                        ),
+                    ),
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                )
+            }
             else -> listOf(appDetailsIntent())
         }
 

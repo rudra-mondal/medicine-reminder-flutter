@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/time/date_formatters.dart';
 import '../../domain/models/dose_log.dart';
 import '../../domain/models/dose_slot.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_controller.dart';
 import 'dose_action_card.dart';
 
-/// Primary Mom-friendly Today screen: unmistakable TAKE TODAY / REST DAY / ALL DONE hero.
+/// Primary Mom-friendly Today screen: unmistakable status hero + fast 2s feedback toasts.
 class TodayScreen extends StatelessWidget {
   const TodayScreen({
     super.key,
@@ -22,8 +21,11 @@ class TodayScreen extends StatelessWidget {
   final VoidCallback onAddMedicine;
   final VoidCallback onOpenCalendar;
 
+  static const Duration _toastDuration = Duration(seconds: 2);
+
   @override
   Widget build(BuildContext context) {
+    final l10n = controller.l10n;
     final today = controller.today;
     final tomorrow = today.addDays(1);
     final summary = controller.summaryForDate(today);
@@ -32,7 +34,7 @@ class TodayScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 32),
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
           children: <Widget>[
             Row(
               children: <Widget>[
@@ -41,7 +43,7 @@ class TodayScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
-                        DateFormatters.fullDate(today),
+                        l10n.fullDate(today),
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                               color: AppColors.tealDark,
@@ -49,7 +51,7 @@ class TodayScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        AppStrings.appName,
+                        l10n.appName,
                         style: Theme.of(context).textTheme.headlineMedium,
                       ),
                     ],
@@ -63,36 +65,38 @@ class TodayScreen extends StatelessWidget {
                     minimumSize: const Size(48, 48),
                   ),
                   icon: const Icon(Icons.calendar_month_rounded),
-                  tooltip: 'Open calendar',
+                  tooltip: l10n.navCalendar,
                 ),
               ],
             ),
-            const SizedBox(height: 20),
-            _HeroStatusBanner(summary: summary),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
+            _HeroStatusBanner(summary: summary, l10n: l10n),
+            const SizedBox(height: 12),
             if (summary.status == DayStatus.empty) ...<Widget>[
               _EmptyStarterCard(
+                l10n: l10n,
                 onStartTemplate: onStartTemplate,
                 onAddMedicine: onAddMedicine,
               ),
             ] else ...<Widget>[
-              // Compact Tomorrow reassurance pill so Mom always knows what comes next.
               _TomorrowCard(
                 tomorrowSummary: tomorrowSummary,
+                l10n: l10n,
                 onTap: onOpenCalendar,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               if (summary.doses.isNotEmpty) ...<Widget>[
                 Text(
-                  'Today\'s Doses (${summary.takenCount}/${summary.totalCount})',
+                  l10n.todaysDosesHeader(summary.takenCount, summary.totalCount),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 for (final dose in summary.doses) ...<Widget>[
                   DoseActionCard(
                     dose: dose,
                     controller: controller,
                     onMarkTaken: () => _handleMarkTaken(context, dose),
+                    onUnmark: () => _handleUnmark(context, dose),
                     onSnooze: () => _handleSnooze(context, dose),
                     onSkip: () => _handleSkip(context, dose),
                     onUndo: () => _handleUndo(context, dose),
@@ -113,6 +117,17 @@ class TodayScreen extends StatelessWidget {
     );
   }
 
+  void _showShortToast(BuildContext context, String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: _toastDuration,
+          content: Text(message),
+        ),
+      );
+  }
+
   Future<void> _handleMarkTaken(
     BuildContext context,
     ScheduledDoseInstance dose,
@@ -125,24 +140,21 @@ class TodayScreen extends StatelessWidget {
       source: DoseActionSource.app,
     );
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('${dose.medicine.name} marked Taken'),
-          action: SnackBarAction(
-            label: AppStrings.undo,
-            textColor: const Color(0xFF6DD4C8),
-            onPressed: () {
-              controller.undoDose(
-                medicine: dose.medicine,
-                date: dose.date,
-                time: dose.time,
-              );
-            },
-          ),
-        ),
-      );
+    // Brief 2s confirmation only (NO Undo action — card button switches to "Not taken").
+    _showShortToast(context, controller.l10n.toastMarkedTaken(dose.medicine.name));
+  }
+
+  Future<void> _handleUnmark(
+    BuildContext context,
+    ScheduledDoseInstance dose,
+  ) async {
+    await controller.undoDose(
+      medicine: dose.medicine,
+      date: dose.date,
+      time: dose.time,
+    );
+    if (!context.mounted) return;
+    _showShortToast(context, controller.l10n.toastUnmarked(dose.medicine.name));
   }
 
   Future<void> _handleSnooze(
@@ -157,15 +169,10 @@ class TodayScreen extends StatelessWidget {
       source: DoseActionSource.app,
     );
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Snoozed for ${dose.medicine.alertPolicy.snoozeMinutes} minutes',
-          ),
-        ),
-      );
+    _showShortToast(
+      context,
+      controller.l10n.toastSnoozed(dose.medicine.alertPolicy.snoozeMinutes),
+    );
   }
 
   Future<void> _handleSkip(
@@ -184,9 +191,10 @@ class TodayScreen extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('${dose.medicine.name} skipped for today'),
+          duration: _toastDuration,
+          content: Text(controller.l10n.toastSkipped(dose.medicine.name)),
           action: SnackBarAction(
-            label: AppStrings.undo,
+            label: controller.l10n.undo,
             textColor: const Color(0xFF6DD4C8),
             onPressed: () {
               controller.undoDose(
@@ -213,9 +221,10 @@ class TodayScreen extends StatelessWidget {
 }
 
 class _HeroStatusBanner extends StatelessWidget {
-  const _HeroStatusBanner({required this.summary});
+  const _HeroStatusBanner({required this.summary, required this.l10n});
 
   final DaySummary summary;
+  final AppL10n l10n;
 
   @override
   Widget build(BuildContext context) {
@@ -225,61 +234,61 @@ class _HeroStatusBanner extends StatelessWidget {
           AppColors.emerald.withValues(alpha: 0.35),
           AppColors.emeraldDark,
           Icons.check_circle_rounded,
-          AppStrings.heroAllDoneTitle,
-          AppStrings.heroAllDoneSubtitle,
+          l10n.heroAllDoneTitle,
+          l10n.heroAllDoneSubtitle,
         ),
       DayStatus.restDay => (
           AppColors.slateSoft,
           AppColors.borderStrong,
           AppColors.slate,
           Icons.spa_rounded,
-          AppStrings.heroRestTitle,
-          AppStrings.heroRestSubtitle,
+          l10n.heroRestTitle,
+          l10n.heroRestSubtitle,
         ),
       DayStatus.paused => (
           AppColors.slateSoft,
           AppColors.borderStrong,
           AppColors.slate,
           Icons.pause_circle_rounded,
-          AppStrings.heroPausedTitle,
-          AppStrings.heroPausedSubtitle,
+          l10n.heroPausedTitle,
+          l10n.heroPausedSubtitle,
         ),
       DayStatus.overdue || DayStatus.missed => (
           AppColors.amberSoft,
           AppColors.amber.withValues(alpha: 0.4),
           AppColors.amber,
           Icons.notifications_active_rounded,
-          AppStrings.heroOverdueTitle,
-          '${summary.pendingCount} dose${summary.pendingCount == 1 ? '' : 's'} waiting to be taken.',
+          l10n.heroOverdueTitle,
+          l10n.pendingWaiting(summary.pendingCount),
         ),
       DayStatus.skipped => (
           AppColors.slateSoft,
           AppColors.borderStrong,
           AppColors.slate,
           Icons.skip_next_rounded,
-          AppStrings.heroSkippedTitle,
-          'All doses for today were skipped.',
+          l10n.heroSkippedTitle,
+          l10n.heroAllSkippedSubtitle,
         ),
       DayStatus.empty => (
           AppColors.tealSoft,
           AppColors.teal.withValues(alpha: 0.28),
           AppColors.tealDark,
           Icons.medication_rounded,
-          AppStrings.heroEmptyTitle,
-          AppStrings.heroEmptySubtitle,
+          l10n.heroEmptyTitle,
+          l10n.heroEmptySubtitle,
         ),
       DayStatus.takeToday || DayStatus.partial || DayStatus.upcomingTake => (
           AppColors.tealSoft,
           AppColors.teal.withValues(alpha: 0.35),
           AppColors.tealDark,
           Icons.medication_rounded,
-          AppStrings.heroTakeTodayTitle,
-          '${summary.pendingCount} of ${summary.totalCount} dose${summary.totalCount == 1 ? '' : 's'} remaining today.',
+          l10n.heroTakeTodayTitle,
+          l10n.remainingDoses(summary.pendingCount, summary.totalCount),
         ),
     };
 
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(26),
@@ -329,20 +338,22 @@ class _HeroStatusBanner extends StatelessWidget {
 class _TomorrowCard extends StatelessWidget {
   const _TomorrowCard({
     required this.tomorrowSummary,
+    required this.l10n,
     required this.onTap,
   });
 
   final DaySummary tomorrowSummary;
+  final AppL10n l10n;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final isRest = tomorrowSummary.totalCount == 0;
     final label = tomorrowSummary.status == DayStatus.paused
-        ? 'Tomorrow: Paused'
+        ? l10n.tomorrowPaused()
         : (isRest
-            ? 'Tomorrow: REST DAY (no medicine)'
-            : 'Tomorrow: TAKE ${tomorrowSummary.totalCount} dose${tomorrowSummary.totalCount == 1 ? '' : 's'}');
+            ? l10n.tomorrowRest()
+            : l10n.tomorrowTake(tomorrowSummary.totalCount));
 
     return InkWell(
       onTap: onTap,
@@ -370,10 +381,7 @@ class _TomorrowCard extends StatelessWidget {
                     ),
               ),
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.inkMuted,
-            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.inkMuted),
           ],
         ),
       ),
@@ -383,17 +391,19 @@ class _TomorrowCard extends StatelessWidget {
 
 class _EmptyStarterCard extends StatelessWidget {
   const _EmptyStarterCard({
+    required this.l10n,
     required this.onStartTemplate,
     required this.onAddMedicine,
   });
 
+  final AppL10n l10n;
   final VoidCallback onStartTemplate;
   final VoidCallback onAddMedicine;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(22),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
@@ -402,26 +412,20 @@ class _EmptyStarterCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Text(
-            'Quick Start',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          Text(l10n.quickStartTitle, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 6),
-          Text(
-            'Pre-filled for alternating days (take one day, skip the next). You can customize everything freely.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
+          Text(l10n.quickStartDesc, style: Theme.of(context).textTheme.bodyMedium),
           const SizedBox(height: 18),
           FilledButton.icon(
             onPressed: onStartTemplate,
             icon: const Icon(Icons.auto_awesome_rounded),
-            label: const Text(AppStrings.addEveryOtherDay),
+            label: Text(l10n.addEveryOtherDay),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: onAddMedicine,
             icon: const Icon(Icons.add_rounded),
-            label: const Text('Create custom schedule'),
+            label: Text(l10n.createCustomSchedule),
           ),
         ],
       ),
@@ -440,6 +444,7 @@ class _WeekPreviewStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = controller.l10n;
     final start = controller.today.weekStartFor(controller.settings.weekStartDay);
     final days = controller.summariesForRange(start, start.addDays(6));
 
@@ -456,10 +461,7 @@ class _WeekPreviewStrip extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            Text(
-              'This Week\'s Pattern',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            Text(l10n.thisWeekPattern, style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 12),
             Row(
               children: <Widget>[
@@ -480,8 +482,7 @@ class _WeekPreviewStrip extends StatelessWidget {
                       child: Column(
                         children: <Widget>[
                           Text(
-                            DateFormatters.weekdayShort(d.date.weekday)
-                                .substring(0, 2),
+                            l10n.weekdayCompact2(d.date.weekday),
                             style: const TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,

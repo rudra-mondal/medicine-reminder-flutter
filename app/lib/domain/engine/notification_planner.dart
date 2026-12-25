@@ -1,5 +1,6 @@
 import '../../core/ids/notification_id.dart';
 import '../../core/time/date_key.dart';
+import '../../l10n/app_strings.dart';
 import '../models/day_override.dart';
 import '../models/dose_log.dart';
 import '../models/dose_slot.dart';
@@ -77,7 +78,9 @@ abstract final class NotificationPlanner {
     required DateTime now,
     int horizonDays = defaultHorizonDays,
     int overdueGraceMinutes = ScheduleEngine.defaultOverdueGraceMinutes,
+    String localeCode = 'en',
   }) {
+    final l10n = AppL10n.ofCode(localeCode);
     final today = DateKey.fromDateTime(now);
     final end = today.addDays(horizonDays);
     final days = ScheduleEngine.resolveRange(
@@ -103,7 +106,10 @@ abstract final class NotificationPlanner {
           continue;
         }
 
-        final mealLabel = dose.medicine.displayMealTiming;
+        final mealLabel = l10n.mealLabel(
+          dose.medicine.mealTiming,
+          custom: dose.medicine.mealTimingCustom,
+        );
         final subtitleParts = <String>[
           if (dose.medicine.dosageLabel.isNotEmpty) dose.medicine.dosageLabel,
           mealLabel,
@@ -131,7 +137,9 @@ abstract final class NotificationPlanner {
                 dateIso: dose.date.iso,
                 timeIso: dose.time.iso,
                 triggerAt: snoozeAt,
-                title: 'Snoozed: ${dose.medicine.name}',
+                title: l10n.isBangla
+                    ? 'আবার মনে করাচ্ছি: ${dose.medicine.name}'
+                    : 'Snoozed: ${dose.medicine.name}',
                 body: body,
                 useFullScreenAlarm: policy.notifyFullScreen,
                 isPersistentSticky: policy.notifyPersistent,
@@ -171,7 +179,9 @@ abstract final class NotificationPlanner {
               dateIso: dose.date.iso,
               timeIso: dose.time.iso,
               triggerAt: slotAt,
-              title: 'Time for ${dose.medicine.name}',
+              title: l10n.isBangla
+                  ? '${dose.medicine.name} খাওয়ার সময় হয়েছে'
+                  : 'Time for ${dose.medicine.name}',
               body: body,
               useFullScreenAlarm: policy.notifyFullScreen,
               isPersistentSticky: policy.notifyPersistent,
@@ -209,8 +219,12 @@ abstract final class NotificationPlanner {
                 dateIso: dose.date.iso,
                 timeIso: dose.time.iso,
                 triggerAt: nagAt,
-                title: 'Reminder: ${dose.medicine.name}',
-                body: 'Not marked taken yet • $body',
+                title: l10n.isBangla
+                    ? 'মনে আছে? ${dose.medicine.name}'
+                    : 'Reminder: ${dose.medicine.name}',
+                body: l10n.isBangla
+                    ? 'এখনো খাওয়া হয়নি • $body'
+                    : 'Not marked taken yet • $body',
                 useFullScreenAlarm: false, // Gentle nag without waking full alarm repeatedly
                 isPersistentSticky: policy.notifyPersistent,
                 snoozeMinutes: policy.snoozeMinutes,

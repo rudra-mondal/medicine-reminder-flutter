@@ -9,7 +9,6 @@ import '../../core/time/date_key.dart';
 import '../../core/time/time_of_day_key.dart';
 import '../../domain/engine/schedule_engine.dart';
 import '../../domain/models/medicine.dart';
-import '../../l10n/app_strings.dart';
 import '../../state/app_controller.dart';
 import '../common/pill_badge.dart';
 
@@ -154,7 +153,9 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.isNew ? AppStrings.addMedicine : AppStrings.editMedicine,
+          widget.isNew
+              ? widget.controller.l10n.addMedicine
+              : widget.controller.l10n.editMedicine,
         ),
         actions: <Widget>[
           if (!widget.isNew)
@@ -699,8 +700,10 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
             icon: const Icon(Icons.check_rounded),
             label: Text(
               _saving
-                  ? 'Saving...'
-                  : (widget.isNew ? 'Save Medicine' : 'Save Changes'),
+                  ? (widget.controller.l10n.isBangla ? 'সেভ হচ্ছে...' : 'Saving...')
+                  : (widget.isNew
+                      ? widget.controller.l10n.saveMedicine
+                      : widget.controller.l10n.saveChanges),
             ),
           ),
         ),
@@ -767,7 +770,11 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     final rangeErr = InputValidator.validateDateRange(_startDate, _endDate);
     final err = intervalErr ?? timesErr ?? rangeErr;
     if (err != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(duration: const Duration(seconds: 2), content: Text(err)),
+        );
       return;
     }
 

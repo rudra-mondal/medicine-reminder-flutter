@@ -3,7 +3,6 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/date_formatters.dart';
 import '../../core/time/date_key.dart';
-import '../../l10n/app_strings.dart';
 import '../../state/app_controller.dart';
 
 /// Offline Doctor Visit Summary sheet exporting formatted `.txt` and formula-safe `.csv`.
@@ -43,6 +42,7 @@ class _DoctorReportBodyState extends State<_DoctorReportBody> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = widget.controller.l10n;
     final end = widget.controller.today;
     final start = end.addDays(-(_rangeDays - 1));
     final stats = widget.controller.adherenceForRange(
@@ -58,12 +58,14 @@ class _DoctorReportBodyState extends State<_DoctorReportBody> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Text(
-            AppStrings.doctorReportTitle,
+            l10n.doctorReportTitle,
             style: Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 6),
           Text(
-            'Export a clean summary for your doctor — saved offline to Documents/MedicineReminder/reports/.',
+            l10n.isBangla
+                ? 'ডাক্তার দেখানোর জন্য সহজ রিপোর্ট — অফলাইনে Documents/MedicineReminder/reports/ ফোল্ডারে সেভ হয়।'
+                : 'Export a clean summary for your doctor — saved offline to Documents/MedicineReminder/reports/.',
             style: Theme.of(context).textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
@@ -72,7 +74,7 @@ class _DoctorReportBodyState extends State<_DoctorReportBody> {
             children: <int>[7, 30, 90].map((d) {
               final selected = _rangeDays == d;
               return ChoiceChip(
-                label: Text('Last $d days'),
+                label: Text(l10n.isBangla ? 'শেষ $d দিন' : 'Last $d days'),
                 selected: selected,
                 selectedColor: AppColors.tealSoft,
                 onSelected: (_) => setState(() => _rangeDays = d),

@@ -10,11 +10,13 @@ class AdherenceRingCard extends StatelessWidget {
     super.key,
     required this.summary,
     required this.periodLabel,
+    required this.l10n,
     required this.onExportReport,
   });
 
   final AdherenceSummary summary;
   final String periodLabel;
+  final AppL10n l10n;
   final VoidCallback onExportReport;
 
   @override
@@ -39,7 +41,7 @@ class AdherenceRingCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      AppStrings.adherenceTitle,
+                      l10n.adherenceTitle,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text(
@@ -52,7 +54,7 @@ class AdherenceRingCard extends StatelessWidget {
               TextButton.icon(
                 onPressed: onExportReport,
                 icon: const Icon(Icons.description_outlined, size: 18),
-                label: const Text('Report'),
+                label: Text(l10n.reportBtn),
               ),
             ],
           ),
@@ -80,7 +82,7 @@ class AdherenceRingCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          pct == null ? 'No due' : 'taken',
+                          pct == null ? l10n.noDueLabel : l10n.statTaken,
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -98,25 +100,25 @@ class AdherenceRingCard extends StatelessWidget {
                   children: <Widget>[
                     _StatRow(
                       dotColor: AppColors.emerald,
-                      label: 'Taken',
+                      label: l10n.statTaken,
                       value: '${summary.takenCount}',
                     ),
                     const SizedBox(height: 6),
                     _StatRow(
                       dotColor: AppColors.red,
-                      label: 'Missed',
+                      label: l10n.statMissed,
                       value: '${summary.missedCount}',
                     ),
                     const SizedBox(height: 6),
                     _StatRow(
                       dotColor: AppColors.slate,
-                      label: 'Skipped',
+                      label: l10n.statSkipped,
                       value: '${summary.skippedCount}',
                     ),
                     const SizedBox(height: 6),
                     _StatRow(
                       dotColor: AppColors.teal,
-                      label: 'Rest days',
+                      label: l10n.statRestDays,
                       value: '${summary.restDayCount}',
                     ),
                   ],
@@ -131,8 +133,8 @@ class AdherenceRingCard extends StatelessWidget {
                 child: _StreakChip(
                   icon: Icons.local_fire_department_rounded,
                   iconColor: AppColors.amber,
-                  label: 'Current Streak',
-                  value: '${summary.currentStreak} day${summary.currentStreak == 1 ? '' : 's'}',
+                  label: l10n.currentStreak,
+                  value: l10n.daysCount(summary.currentStreak),
                 ),
               ),
               const SizedBox(width: 10),
@@ -140,8 +142,8 @@ class AdherenceRingCard extends StatelessWidget {
                 child: _StreakChip(
                   icon: Icons.emoji_events_rounded,
                   iconColor: AppColors.emerald,
-                  label: 'Best Streak',
-                  value: '${summary.bestStreak} day${summary.bestStreak == 1 ? '' : 's'}',
+                  label: l10n.bestStreak,
+                  value: l10n.daysCount(summary.bestStreak),
                 ),
               ),
             ],
@@ -150,10 +152,7 @@ class AdherenceRingCard extends StatelessWidget {
             const SizedBox(height: 16),
             const Divider(),
             const SizedBox(height: 12),
-            Text(
-              'By Medicine',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
+            Text(l10n.byMedicine, style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 10),
             for (final m in summary.perMedicine) ...<Widget>[
               Row(

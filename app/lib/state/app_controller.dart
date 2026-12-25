@@ -21,6 +21,7 @@ import '../domain/models/dose_log.dart';
 import '../domain/models/dose_slot.dart';
 import '../domain/models/medicine.dart';
 import '../domain/repositories/medicine_repository.dart';
+import '../l10n/app_strings.dart';
 import '../platform/alarm_coordinator.dart';
 import '../platform/native_bridge.dart';
 import '../platform/notification_service.dart';
@@ -58,15 +59,19 @@ class AppController extends ChangeNotifier {
   List<DoseLog> _logs = const <DoseLog>[];
   AppSettings _settings = const AppSettings();
   SystemHealthStatus _health = SystemHealthStatus.fallback;
+  AppVersionInfo _appVersion = AppVersionInfo.fallback;
   bool _initialized = false;
   bool _busy = false;
   String? _lastError;
+  int _syncRevision = 0;
 
   bool get initialized => _initialized;
   bool get busy => _busy;
   String? get lastError => _lastError;
   AppSettings get settings => _settings;
+  AppL10n get l10n => AppL10n.ofCode(_settings.localeCode);
   SystemHealthStatus get health => _health;
+  AppVersionInfo get appVersion => _appVersion;
 
   List<Medicine> get allMedicines => _allMedicines;
   List<Medicine> get activeMedicines =>
@@ -86,6 +91,7 @@ class AppController extends ChangeNotifier {
       await notificationService.init();
       await _reloadFromDb();
       await reconcileNativeActions();
+      _appVersion = await nativeBridge.getAppVersion();
       await _refreshHealth();
       await _syncPlatform();
       _initialized = true;
@@ -384,16 +390,28 @@ class AppController extends ChangeNotifier {
   Future<void> updateSettings(AppSettings next) async {
     await repository.saveSettings(next);
     _settings = next;
-    await _syncPlatform();
-    await _maybeAutoBackup();
     notifyListeners();
+    await _syncPlatformSerialized();
+    await _maybeAutoBackup();
   }
 
   Future<void> _afterMutation() async {
     await _reloadFromDb();
-    await _syncPlatform();
-    await _maybeAutoBackup();
+    // Notify UI immediately after SQLite commit so taps feel instant (<10 ms)
+    // and Calendar/Today never display stale data while disk/widget sync runs.
     notifyListeners();
+    await _syncPlatformSerialized();
+    await _maybeAutoBackup();
+  }
+
+  Future<void> _syncPlatformSerialized() async {
+    final myRev = ++_syncRevision;
+    try {
+      await _syncPlatform();
+    } on Object {
+      // Non-fatal: DB remains canonical.
+    }
+    if (myRev != _syncRevision) return;
   }
 
   Future<void> _syncPlatform() async {

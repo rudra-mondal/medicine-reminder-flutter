@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../domain/models/medicine.dart';
-import '../../l10n/app_strings.dart';
 import '../../state/app_controller.dart';
 import '../common/pill_badge.dart';
 import 'medicine_editor_screen.dart';
@@ -28,6 +27,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
   @override
   Widget build(BuildContext context) {
     final ctrl = widget.controller;
+    final l10n = ctrl.l10n;
     final active = ctrl.activeMedicines;
     final archived = ctrl.archivedMedicines;
     final items = _showArchived ? archived : active;
@@ -38,7 +38,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
         backgroundColor: AppColors.teal,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Add'),
+        label: Text(l10n.addBtn),
       ),
       body: SafeArea(
         child: ListView(
@@ -48,13 +48,13 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    AppStrings.navMedicines,
+                    l10n.navMedicines,
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                 ),
                 if (archived.isNotEmpty)
                   FilterChip(
-                    label: Text('Archived (${archived.length})'),
+                    label: Text('${l10n.archived} (${archived.length})'),
                     selected: _showArchived,
                     selectedColor: AppColors.slateSoft,
                     onSelected: (v) => setState(() => _showArchived = v),
@@ -63,9 +63,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
             ),
             const SizedBox(height: 6),
             Text(
-              _showArchived
-                  ? 'Archived medicines keep their calendar history safely.'
-                  : 'Tap a card to view details. Press & hold "Hold to edit" to make changes safely.',
+              _showArchived ? l10n.archivedHint : l10n.medicinesHint,
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 18),
@@ -81,16 +79,12 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Text(
-                      _showArchived
-                          ? 'No archived medicines'
-                          : 'No medicines added yet',
+                      _showArchived ? l10n.noArchivedMedicines : l10n.noMedicinesYet,
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _showArchived
-                          ? 'Removed medicines will appear here so you can restore them anytime.'
-                          : 'Start quickly with an alternating Every Other Day template.',
+                      _showArchived ? l10n.archivedHint : l10n.quickStartDesc,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     if (!_showArchived) ...<Widget>[
@@ -98,7 +92,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                       FilledButton.icon(
                         onPressed: widget.onAddTemplate,
                         icon: const Icon(Icons.auto_awesome_rounded),
-                        label: const Text(AppStrings.addEveryOtherDay),
+                        label: Text(l10n.addEveryOtherDay),
                       ),
                     ],
                   ],
@@ -146,6 +140,7 @@ class _MedicineListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = controller.l10n;
     final timesLabel =
         medicine.doseTimes.map((t) => t.format12h()).join(', ');
 
@@ -189,7 +184,10 @@ class _MedicineListCard extends StatelessWidget {
                         [
                           if (medicine.dosageLabel.isNotEmpty)
                             medicine.dosageLabel,
-                          medicine.displayMealTiming,
+                          l10n.mealLabel(
+                            medicine.mealTiming,
+                            custom: medicine.mealTimingCustom,
+                          ),
                         ].join(' • '),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
@@ -204,7 +202,7 @@ class _MedicineListCard extends StatelessWidget {
               runSpacing: 6,
               children: <Widget>[
                 _InfoTag(
-                  label: medicine.cadenceLabel,
+                  label: l10n.cadenceLabel(medicine),
                   bg: AppColors.tealSoft,
                   fg: AppColors.tealDark,
                 ),
@@ -214,14 +212,14 @@ class _MedicineListCard extends StatelessWidget {
                   fg: AppColors.inkSecondary,
                 ),
                 if (medicine.isPaused && !isArchived)
-                  const _InfoTag(
-                    label: 'Paused',
+                  _InfoTag(
+                    label: l10n.paused,
                     bg: AppColors.amberSoft,
                     fg: AppColors.amber,
                   ),
                 if (medicine.alertPolicy.notifyFullScreen)
-                  const _InfoTag(
-                    label: 'Alarm',
+                  _InfoTag(
+                    label: l10n.alarmTag,
                     bg: AppColors.redSoft,
                     fg: AppColors.red,
                   ),
@@ -247,7 +245,7 @@ class _MedicineListCard extends StatelessWidget {
                       if (ok) await controller.hardDeleteMedicine(medicine.id);
                     },
                     icon: const Icon(Icons.delete_forever_rounded, size: 18),
-                    label: const Text('Delete'),
+                    label: Text(l10n.delete),
                     style: TextButton.styleFrom(foregroundColor: AppColors.red),
                   ),
                   const SizedBox(width: 8),
@@ -255,12 +253,16 @@ class _MedicineListCard extends StatelessWidget {
                     onPressed: () => controller.restoreMedicine(medicine.id),
                     style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
                     icon: const Icon(Icons.restore_rounded, size: 18),
-                    label: const Text(AppStrings.restore),
+                    label: Text(l10n.restore),
                   ),
                 ],
               )
             else
-              Row(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: <Widget>[
                   OutlinedButton.icon(
                     onPressed: () => controller.togglePauseMedicine(medicine),
@@ -274,10 +276,12 @@ class _MedicineListCard extends StatelessWidget {
                           : Icons.pause_rounded,
                       size: 18,
                     ),
-                    label: Text(medicine.isPaused ? 'Resume' : 'Pause'),
+                    label: Text(medicine.isPaused ? l10n.resume : l10n.pause),
                   ),
-                  const Spacer(),
-                  HoldToEditButton(onUnlocked: onOpenEditor),
+                  HoldToEditButton(
+                    label: l10n.holdToEdit,
+                    onUnlocked: onOpenEditor,
+                  ),
                 ],
               ),
           ],

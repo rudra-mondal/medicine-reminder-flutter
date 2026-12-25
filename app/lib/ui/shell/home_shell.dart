@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../data/seed/medicine_templates.dart';
-import '../../l10n/app_strings.dart';
 import '../../state/app_controller.dart';
 import '../calendar/calendar_screen.dart';
 import '../medicines/medicine_editor_screen.dart';
@@ -81,12 +80,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
           );
         }
 
+        final l10n = widget.controller.l10n;
         final pages = <Widget>[
           TodayScreen(
             controller: widget.controller,
             onStartTemplate: _openEveryOtherDayTemplate,
             onAddMedicine: _openNewMedicine,
-            onOpenCalendar: () => setState(() => _tabIndex = 1),
+            onOpenCalendar: () {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              setState(() => _tabIndex = 1);
+            },
           ),
           CalendarScreen(controller: widget.controller),
           MedicinesScreen(
@@ -105,27 +108,32 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
             ),
             child: NavigationBar(
               selectedIndex: _tabIndex,
-              onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
-              destinations: const <NavigationDestination>[
+              onDestinationSelected: (idx) {
+                if (idx != _tabIndex) {
+                  ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                }
+                setState(() => _tabIndex = idx);
+              },
+              destinations: <NavigationDestination>[
                 NavigationDestination(
-                  icon: Icon(Icons.today_outlined),
-                  selectedIcon: Icon(Icons.today_rounded),
-                  label: AppStrings.navToday,
+                  icon: const Icon(Icons.today_outlined),
+                  selectedIcon: const Icon(Icons.today_rounded),
+                  label: l10n.navToday,
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.calendar_month_outlined),
-                  selectedIcon: Icon(Icons.calendar_month_rounded),
-                  label: AppStrings.navCalendar,
+                  icon: const Icon(Icons.calendar_month_outlined),
+                  selectedIcon: const Icon(Icons.calendar_month_rounded),
+                  label: l10n.navCalendar,
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.medication_outlined),
-                  selectedIcon: Icon(Icons.medication_rounded),
-                  label: AppStrings.navMedicines,
+                  icon: const Icon(Icons.medication_outlined),
+                  selectedIcon: const Icon(Icons.medication_rounded),
+                  label: l10n.navMedicines,
                 ),
                 NavigationDestination(
-                  icon: Icon(Icons.settings_outlined),
-                  selectedIcon: Icon(Icons.settings_rounded),
-                  label: AppStrings.navSettings,
+                  icon: const Icon(Icons.settings_outlined),
+                  selectedIcon: const Icon(Icons.settings_rounded),
+                  label: l10n.navSettings,
                 ),
               ],
             ),

@@ -1,6 +1,6 @@
 import 'dart:convert';
-import '../../core/time/date_formatters.dart';
 import '../../core/time/date_key.dart';
+import '../../l10n/app_strings.dart';
 import '../models/app_settings.dart';
 import '../models/day_override.dart';
 import '../models/dose_log.dart';
@@ -8,9 +8,9 @@ import '../models/dose_slot.dart';
 import '../models/medicine.dart';
 import 'schedule_engine.dart';
 
-/// Builds the ultra-compact JSON snapshot shared with native Kotlin widgets & receivers.
+/// Builds the compact, localized JSON snapshot shared with native Kotlin widgets & receivers.
 abstract final class WidgetSnapshotBuilder {
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
 
   static Map<String, Object?> buildMap({
     required List<Medicine> medicines,
@@ -19,21 +19,12 @@ abstract final class WidgetSnapshotBuilder {
     required AppSettings settings,
     required DateTime now,
   }) {
+    final l10n = AppL10n.ofCode(settings.localeCode);
     final today = DateKey.fromDateTime(now);
-    final tomorrow = today.addDays(1);
     final weekStart = today.weekStartFor(settings.weekStartDay);
 
     final todaySummary = ScheduleEngine.resolveDay(
       date: today,
-      medicines: medicines,
-      overrides: overrides,
-      logs: logs,
-      now: now,
-      overdueGraceMinutes: settings.overdueGraceMinutes,
-    );
-
-    final tomorrowSummary = ScheduleEngine.resolveDay(
-      date: tomorrow,
       medicines: medicines,
       overrides: overrides,
       logs: logs,
@@ -55,25 +46,24 @@ abstract final class WidgetSnapshotBuilder {
 
     return <String, Object?>{
       'schemaVersion': schemaVersion,
+      'localeCode': l10n.localeCode,
       'generatedAtMs': now.millisecondsSinceEpoch,
       'todayIso': today.iso,
-      'todayDisplay': DateFormatters.shortDateWithDay(today),
+      'todayDisplay': l10n.shortDateWithDay(today),
       'weekStartDay': settings.weekStartDay.toStorage(),
       'todayStatus': todaySummary.status.name,
       'todayTotal': todaySummary.totalCount,
       'todayTaken': todaySummary.takenCount,
       'todayPending': todaySummary.pendingCount,
-      'nextDose': nextPending == null ? null : _encodeDose(nextPending),
-      'todayDoses': todaySummary.doses.take(8).map(_encodeDose).toList(),
-      'tomorrowIso': tomorrow.iso,
-      'tomorrowStatus': tomorrowSummary.status.name,
-      'tomorrowTotal': tomorrowSummary.totalCount,
-      'tomorrowSummary': _tomorrowLabel(tomorrowSummary),
+      'strings': l10n.nativeWidgetStrings(),
+      'nextDose': nextPending == null ? null : _encodeDose(nextPending, l10n),
+      'todayDoses':
+          todaySummary.doses.take(8).map((d) => _encodeDose(d, l10n)).toList(),
       'weekStrip': weekDays.map((d) {
         return <String, Object?>{
           'dateIso': d.date.iso,
-          'dayLabel': DateFormatters.weekdayShort(d.date.weekday).substring(0, 1),
-          'dayLabel3': DateFormatters.weekdayShort(d.date.weekday),
+          'dayLabel': l10n.weekdayCompact2(d.date.weekday),
+          'dayLabel3': l10n.weekdayShort(d.date.weekday),
           'dayNumber': d.date.day,
           'status': d.status.name,
           'isToday': d.date == today,
@@ -102,12 +92,18 @@ abstract final class WidgetSnapshotBuilder {
         ),
       );
 
-  static Map<String, Object?> _encodeDose(ScheduledDoseInstance d) =>
+  static Map<String, Object?> _encodeDose(
+    ScheduledDoseInstance d,
+    AppL10n l10n,
+  ) =>
       <String, Object?>{
         'medicineId': d.medicine.id,
         'medicineName': d.medicine.name,
         'dosageLabel': d.medicine.dosageLabel,
-        'mealLabel': d.medicine.displayMealTiming,
+        'mealLabel': l10n.mealLabel(
+          d.medicine.mealTiming,
+          custom: d.medicine.mealTimingCustom,
+        ),
         'colorHex': d.medicine.colorHex,
         'dateIso': d.date.iso,
         'timeIso': d.time.iso,
@@ -118,15 +114,4 @@ abstract final class WidgetSnapshotBuilder {
         'snoozeMinutes': d.medicine.alertPolicy.snoozeMinutes,
         'takenAtMs': d.log?.status == DoseLogStatus.taken ? d.log!.actionAtMs : null,
       };
-
-  static String _tomorrowLabel(DaySummary tomorrow) {
-    if (tomorrow.status == DayStatus.empty) return 'No schedule set';
-    if (tomorrow.status == DayStatus.paused) return 'Tomorrow: Paused';
-    if (tomorrow.totalCount == 0) return 'Tomorrow: REST DAY';
-    if (tomorrow.totalCount == 1) {
-      final d = tomorrow.doses.first;
-      return 'Tomorrow: ${d.medicine.name} at ${d.time.format12h()}';
-    }
-    return 'Tomorrow: TAKE (${tomorrow.totalCount} doses)';
-  }
 }

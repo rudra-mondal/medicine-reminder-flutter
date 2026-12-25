@@ -57,8 +57,13 @@ class AlarmAlertActivity : Activity() {
         findViewById<TextView>(R.id.alarm_med_detail).text =
             if (detailText.isNotBlank()) detailText else "Time to take your medicine"
 
+        val strMap = com.mondallabs.medicinereminder.data.SnapshotStore.readSnapshot(this)?.optJSONObject("strings")
         val timeTv = findViewById<TextView>(R.id.alarm_time_label)
-        timeTv.text = if (isPreview) "PREVIEW ALARM" else "TIME FOR YOUR MEDICINE"
+        timeTv.text = if (isPreview) {
+            strMap?.optString("alarmPreviewHeader", "PREVIEW ALARM")?.ifBlank { "PREVIEW ALARM" } ?: "PREVIEW ALARM"
+        } else {
+            strMap?.optString("alarmHeader", "TIME FOR YOUR MEDICINE")?.ifBlank { "TIME FOR YOUR MEDICINE" } ?: "TIME FOR YOUR MEDICINE"
+        }
 
         val photoView = findViewById<ImageView>(R.id.alarm_med_photo)
         val loaded = loadSafeThumbnail(photoRel)
@@ -72,7 +77,9 @@ class AlarmAlertActivity : Activity() {
 
         val takenBtn = findViewById<Button>(R.id.btn_alarm_taken)
         val snoozeBtn = findViewById<Button>(R.id.btn_alarm_snooze)
-        snoozeBtn.text = "Snooze $snoozeMin min"
+        takenBtn.text = strMap?.optString("alarmTakenBtn", "MARK TAKEN  ✓")?.ifBlank { "MARK TAKEN  ✓" } ?: "MARK TAKEN  ✓"
+        val snoozePrefix = strMap?.optString("alarmSnoozePrefix", "Snooze ")?.ifBlank { "Snooze " } ?: "Snooze "
+        snoozeBtn.text = "${snoozePrefix}${snoozeMin} min"
 
         takenBtn.setOnClickListener {
             AlarmSoundService.stop(this)

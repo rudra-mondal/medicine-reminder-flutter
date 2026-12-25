@@ -34,8 +34,21 @@ class SystemHealthStatus {
   );
 }
 
-/// Thin MethodChannel wrapper over native Android Kotlin alarm, MediaStore & HiOS helpers.
+class AppVersionInfo {
+  const AppVersionInfo({
+    required this.versionName,
+    required this.buildNumber,
+  });
+
+  final String versionName;
+  final String buildNumber;
+
+  static const fallback = AppVersionInfo(versionName: '1.0.0', buildNumber: '1');
+}
+
+/// Thin MethodChannel wrapper over native Android Kotlin alarm, MediaStore & OEM helpers.
 abstract class NativeBridge {
+  Future<AppVersionInfo> getAppVersion();
   Future<void> syncAlarms({
     required String alarmsJson,
     required int midnightAtMs,
@@ -75,6 +88,19 @@ class MethodChannelNativeBridge implements NativeBridge {
 
   static const MethodChannel _channel =
       MethodChannel('com.mondallabs.medicinereminder/native');
+
+  @override
+  Future<AppVersionInfo> getAppVersion() async {
+    try {
+      final res = await _channel.invokeMapMethod<String, Object?>('getAppVersion');
+      if (res == null) return AppVersionInfo.fallback;
+      final v = res['versionName']?.toString() ?? '1.0.0';
+      final b = res['buildNumber']?.toString() ?? '1';
+      return AppVersionInfo(versionName: v, buildNumber: b);
+    } on Object {
+      return AppVersionInfo.fallback;
+    }
+  }
 
   @override
   Future<void> syncAlarms({
@@ -235,6 +261,10 @@ class NoopNativeBridge implements NativeBridge {
   String? lastAlarmsJson;
   List<PendingNativeAction> queuedActions = <PendingNativeAction>[];
   final List<String> ackedIds = <String>[];
+
+  @override
+  Future<AppVersionInfo> getAppVersion() async =>
+      const AppVersionInfo(versionName: '1.0.0', buildNumber: '1');
 
   @override
   Future<void> ackPendingNativeActions(List<String> actionIds) async {

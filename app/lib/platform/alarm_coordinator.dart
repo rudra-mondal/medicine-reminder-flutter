@@ -43,6 +43,7 @@ class AlarmCoordinator {
       logs: logs,
       now: now,
       overdueGraceMinutes: settings.overdueGraceMinutes,
+      localeCode: settings.localeCode,
     );
 
     final serializedAlarms = plan.triggers

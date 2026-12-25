@@ -87,4 +87,28 @@ class PhotoStore {
       }
     }
   }
+
+  /// Removes only unreferenced thumbnail files (never deletes photos used by active or archived meds).
+  Future<int> pruneOrphanPhotos(Iterable<String?> referencedRelPaths) async {
+    if (!await _photosDir.exists()) return 0;
+    final keep = referencedRelPaths
+        .whereType<String>()
+        .where(PathGuard.isValidPhotoFilename)
+        .toSet();
+    var removed = 0;
+    await for (final entity in _photosDir.list()) {
+      if (entity is! File) continue;
+      final name = p.basename(entity.path);
+      if (!PathGuard.isValidPhotoFilename(name)) continue;
+      if (!keep.contains(name)) {
+        try {
+          await entity.delete();
+          removed++;
+        } on FileSystemException {
+          // Safe skip.
+        }
+      }
+    }
+    return removed;
+  }
 }

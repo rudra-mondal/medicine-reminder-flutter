@@ -8,6 +8,7 @@ import 'package:medicine_reminder/domain/models/medicine.dart';
 import 'package:medicine_reminder/platform/native_bridge.dart';
 import 'package:medicine_reminder/platform/notification_service.dart';
 import 'package:medicine_reminder/state/app_controller.dart';
+import 'package:medicine_reminder/ui/common/pill_badge.dart';
 import '../helpers/in_memory_repository.dart';
 
 Future<AppController> _makeController({
@@ -29,6 +30,27 @@ Future<AppController> _makeController({
   return ctrl;
 }
 
+Medicine _med(
+  String id,
+  String name, {
+  int colorHex = 0xFF0D7C72,
+  int interval = 2,
+  DateKey? anchor,
+}) =>
+    Medicine(
+      id: id,
+      name: name,
+      dosageLabel: '1 tablet',
+      colorHex: colorHex,
+      recurrenceType: RecurrenceType.everyNDays,
+      intervalDays: interval,
+      anchorDate: anchor ?? DateKey(2026, 12, 25),
+      startDate: anchor ?? DateKey(2026, 12, 25),
+      doseTimes: <TimeOfDayKey>[TimeOfDayKey(9, 0)],
+      createdAtMs: 1000,
+      updatedAtMs: 1000,
+    );
+
 void main() {
   testWidgets('empty state shows Every Other Day quick template without overflow on Tecno Pop 7 width', (tester) async {
     tester.view.physicalSize = const Size(360, 806);
@@ -44,61 +66,81 @@ void main() {
     expect(find.text('Start with Every Other Day'), findsOneWidget);
   });
 
-  testWidgets('TAKE TODAY -> MARK TAKEN -> ALL DONE -> Undo round-trip', (tester) async {
+  testWidgets('TAKE TODAY -> MARK TAKEN shows Not taken (no Undo) & brief 2s toast with no Undo action', (tester) async {
     tester.view.physicalSize = const Size(360, 806);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final med = Medicine(
-      id: 'm1',
-      name: 'Morning Vitamin',
-      dosageLabel: '1 tablet',
-      recurrenceType: RecurrenceType.everyNDays,
-      intervalDays: 2,
-      anchorDate: DateKey(2026, 12, 25),
-      startDate: DateKey(2026, 12, 25),
-      doseTimes: <TimeOfDayKey>[TimeOfDayKey(9, 0)],
-      createdAtMs: 1000,
-      updatedAtMs: 1000,
-    );
-    final ctrl = await _makeController(seed: <Medicine>[med]);
+    final ctrl = await _makeController(seed: <Medicine>[_med('m1', 'Morning Vitamin')]);
     await tester.pumpWidget(MedicineReminderApp(controller: ctrl));
     await tester.pumpAndSettle();
 
     expect(find.text('TAKE TODAY'), findsOneWidget);
-    expect(find.text('Tomorrow: REST DAY (no medicine)'), findsOneWidget);
-
     await tester.tap(find.text('MARK TAKEN'));
     await tester.pumpAndSettle();
 
     expect(find.text('ALL DONE'), findsOneWidget);
-    expect(find.text('Undo'), findsWidgets);
+    // Taken cards MUST show "Not taken", NEVER "Undo".
+    expect(find.widgetWithText(OutlinedButton, 'Not taken'), findsOneWidget);
+    expect(find.text('Undo'), findsNothing);
+    // Toast is short (auto-dismisses after 2s) and has NO Undo action.
+    expect(find.text('Morning Vitamin marked Taken'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('Morning Vitamin marked Taken'), findsNothing);
 
-    ScaffoldMessenger.of(tester.element(find.text('ALL DONE')))
-        .hideCurrentSnackBar();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Not taken'));
+    await tester.pumpAndSettle();
+    expect(find.text('TAKE TODAY'), findsOneWidget);
+  });
+
+  testWidgets('Hold-to-skip ignores short tap and skips only after holding 1.2s; Skipped card keeps Undo', (tester) async {
+    tester.view.physicalSize = const Size(360, 806);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctrl = await _makeController(seed: <Medicine>[_med('m1', 'Calcium')]);
+    await tester.pumpWidget(MedicineReminderApp(controller: ctrl));
     await tester.pumpAndSettle();
 
+    final skipFinder = find.byType(HoldToSkipButton);
+    expect(skipFinder, findsOneWidget);
+    await tester.ensureVisible(skipFinder);
+    await tester.pumpAndSettle();
+
+    // Quick tap (200ms) MUST NOT skip.
+    final g1 = await tester.startGesture(tester.getCenter(skipFinder));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    await g1.up();
+    await tester.pumpAndSettle();
+    expect(ctrl.summaryForDate(ctrl.today).status.name, 'takeToday');
+    expect(find.text('TAKE TODAY'), findsOneWidget);
+
+    // Full 1.3s hold MUST skip and show Undo on the card!
+    final g2 = await tester.startGesture(tester.getCenter(skipFinder));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1300));
+    await g2.up();
+    await tester.pumpAndSettle();
+    expect(find.text('SKIPPED TODAY'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'Undo'), findsOneWidget);
+
+    // Undo restores TAKE TODAY cleanly.
+    ScaffoldMessenger.of(tester.element(find.text('SKIPPED TODAY')))
+        .hideCurrentSnackBar();
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(OutlinedButton, 'Undo'));
     await tester.pumpAndSettle();
     expect(find.text('TAKE TODAY'), findsOneWidget);
   });
 
   testWidgets('REST DAY banner appears cleanly on skipped alternating day', (tester) async {
-    final med = Medicine(
-      id: 'm1',
-      name: 'Morning Vitamin',
-      recurrenceType: RecurrenceType.everyNDays,
-      intervalDays: 2,
-      anchorDate: DateKey(2026, 12, 25),
-      startDate: DateKey(2026, 12, 25),
-      doseTimes: <TimeOfDayKey>[TimeOfDayKey(9, 0)],
-      createdAtMs: 1000,
-      updatedAtMs: 1000,
-    );
     final ctrl = await _makeController(
-      now: DateTime(2026, 12, 26, 9, 0), // REST day!
-      seed: <Medicine>[med],
+      now: DateTime(2026, 12, 26, 9, 0),
+      seed: <Medicine>[_med('m1', 'Morning Vitamin')],
     );
     await tester.pumpWidget(MedicineReminderApp(controller: ctrl));
     await tester.pumpAndSettle();
@@ -108,44 +150,81 @@ void main() {
     expect(find.text('Tomorrow: TAKE 1 dose'), findsOneWidget);
   });
 
-  testWidgets('Calendar defaults to Saturday week start, switches Week/Month, and renders large text safely', (tester) async {
+  testWidgets('Calendar renders distinct medicine-color dots per scheduled day and +N overflow', (tester) async {
     tester.view.physicalSize = const Size(360, 806);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final med = Medicine(
-      id: 'm1',
-      name: 'Thyroid Pill',
-      recurrenceType: RecurrenceType.everyNDays,
-      intervalDays: 2,
-      anchorDate: DateKey(2026, 12, 1),
-      startDate: DateKey(2026, 12, 1),
-      doseTimes: <TimeOfDayKey>[TimeOfDayKey(9, 0)],
-      createdAtMs: 1000,
-      updatedAtMs: 1000,
-    );
-    final ctrl = await _makeController(seed: <Medicine>[med]);
-    await tester.pumpWidget(
-      MediaQuery(
-        data: const MediaQueryData(textScaler: TextScaler.linear(1.25)),
-        child: MedicineReminderApp(controller: ctrl),
-      ),
-    );
+    final meds = <Medicine>[
+      _med('m1', 'BlueMed', colorHex: 0xFF2563EB, interval: 1),
+      _med('m2', 'PinkMed', colorHex: 0xFFDB2777, interval: 1),
+      _med('m3', 'AmberMed', colorHex: 0xFFD97706, interval: 1),
+      _med('m4', 'VioletMed', colorHex: 0xFF7C3AED, interval: 1),
+      _med('m5', 'CyanMed', colorHex: 0xFF0891B2, interval: 1),
+    ];
+    final ctrl = await _makeController(seed: meds);
+    await tester.pumpWidget(MedicineReminderApp(controller: ctrl));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Calendar'));
     await tester.pumpAndSettle();
 
     expect(find.text('Sat'), findsOneWidget);
-    await tester.drag(find.byType(ListView).last, const Offset(0, -350));
-    await tester.pumpAndSettle();
-    expect(find.text('Monthly Adherence'), findsOneWidget);
+    // 5 meds on Dec 25..31 => 3 dots + "+2" indicator rendered without overflow!
+    expect(find.text('+2'), findsWidgets);
 
-    await tester.drag(find.byType(ListView).last, const Offset(0, 350));
+    // Distinct medicine colors present inside day cells
+    final hasBlue = tester.widgetList<Container>(find.byType(Container)).any(
+          (c) =>
+              c.decoration is BoxDecoration &&
+              (c.decoration! as BoxDecoration).shape == BoxShape.circle &&
+              (c.decoration! as BoxDecoration).color == const Color(0xFF2563EB),
+        );
+    final hasPink = tester.widgetList<Container>(find.byType(Container)).any(
+          (c) =>
+              c.decoration is BoxDecoration &&
+              (c.decoration! as BoxDecoration).shape == BoxShape.circle &&
+              (c.decoration! as BoxDecoration).color == const Color(0xFFDB2777),
+        );
+    expect(hasBlue, isTrue);
+    expect(hasPink, isTrue);
+  });
+
+  testWidgets('Settings removes Home Screen Widgets doc, shows ONLY dynamic App Version footer, and switches to native Bengali', (tester) async {
+    tester.view.physicalSize = const Size(360, 806);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctrl = await _makeController(seed: <Medicine>[_med('m1', 'Vitamin')]);
+    await tester.pumpWidget(MedicineReminderApp(controller: ctrl));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Week'));
+
+    await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('REST DAY'), findsWidgets);
+
+    expect(find.text('Home Screen Widgets'), findsNothing);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+    await tester.pumpAndSettle();
+
+    expect(find.text('App Version 1.0.0 (1)'), findsOneWidget);
+    expect(find.textContaining('Mondal Labs'), findsNothing);
+    expect(find.textContaining('com.mondallabs'), findsNothing);
+
+    // Switch live to native Bangladeshi Bengali!
+    await tester.tap(find.text('বাংলা'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('অ্যাপ ভার্সন 1.0.0 (1)'), findsOneWidget);
+    expect(find.text('আজ'), findsOneWidget);
+    expect(find.text('ক্যালেন্ডার'), findsOneWidget);
+    expect(find.text('ওষুধ'), findsOneWidget);
+    expect(find.text('সেটিংস'), findsOneWidget);
+
+    await tester.tap(find.text('আজ'));
+    await tester.pumpAndSettle();
+    expect(find.text('আজ ওষুধ আছে'), findsOneWidget);
+    expect(find.text('খেয়েছি'), findsOneWidget);
   });
 }

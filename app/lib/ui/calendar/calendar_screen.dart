@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/time/date_formatters.dart';
 import '../../core/time/date_key.dart';
 import '../../domain/models/dose_slot.dart';
 import '../../l10n/app_strings.dart';
@@ -9,8 +8,7 @@ import 'adherence_ring_card.dart';
 import 'day_detail_sheet.dart';
 import 'doctor_report_sheet.dart';
 
-/// Full premium offline Calendar: Month + Week/Agenda, live future projection,
-/// medicine filters, Saturday default week start, overrides & adherence analytics.
+/// Full premium offline Calendar with per-medicine colored dots + day status tints.
 class CalendarScreen extends StatefulWidget {
   const CalendarScreen({super.key, required this.controller});
 
@@ -66,12 +64,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final ctrl = widget.controller;
+    final l10n = ctrl.l10n;
     final weekStart = ctrl.settings.weekStartDay;
     final month = _visibleMonth;
     final monthStart = month.firstOfMonth;
     final monthEnd = month.lastOfMonth;
 
-    // Validate filter still references an existing medicine.
     if (_filterMedicineId != null &&
         !ctrl.allMedicines.any((m) => m.id == _filterMedicineId)) {
       _filterMedicineId = null;
@@ -92,7 +90,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: <Widget>[
                 Expanded(
                   child: Text(
-                    AppStrings.navCalendar,
+                    l10n.navCalendar,
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                 ),
@@ -105,14 +103,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
                     icon: const Icon(Icons.today_rounded, size: 17),
-                    label: const Text(AppStrings.jumpToToday),
+                    label: Text(l10n.jumpToToday),
                   ),
                   const SizedBox(width: 8),
                 ],
                 SegmentedButton<bool>(
-                  segments: const <ButtonSegment<bool>>[
-                    ButtonSegment<bool>(value: false, label: Text(AppStrings.viewMonth)),
-                    ButtonSegment<bool>(value: true, label: Text(AppStrings.viewWeek)),
+                  segments: <ButtonSegment<bool>>[
+                    ButtonSegment<bool>(value: false, label: Text(l10n.viewMonth)),
+                    ButtonSegment<bool>(value: true, label: Text(l10n.viewWeek)),
                   ],
                   selected: <bool>{_weekMode},
                   onSelectionChanged: (sel) => setState(() => _weekMode = sel.first),
@@ -131,7 +129,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   scrollDirection: Axis.horizontal,
                   children: <Widget>[
                     _FilterChip(
-                      label: AppStrings.allMedicines,
+                      label: l10n.allMedicines,
                       dotColor: AppColors.teal,
                       selected: _filterMedicineId == null,
                       onTap: () => setState(() => _filterMedicineId = null),
@@ -153,6 +151,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             if (_weekMode)
               _WeekAgendaCard(
                 controller: ctrl,
+                l10n: l10n,
                 weekStart: _focusedWeekAnchor.weekStartFor(weekStart),
                 filterMedicineId: _filterMedicineId,
                 onPrevWeek: () => setState(
@@ -171,6 +170,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             else
               _MonthCalendarCard(
                 controller: ctrl,
+                l10n: l10n,
                 pageController: _monthPageCtrl,
                 initialPage: _initialPage,
                 visibleMonth: month,
@@ -194,11 +194,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               ),
             const SizedBox(height: 12),
-            const _LegendRow(),
+            _LegendRow(l10n: l10n),
             const SizedBox(height: 16),
             AdherenceRingCard(
               summary: adherence,
-              periodLabel: DateFormatters.monthYear(month.year, month.month),
+              l10n: l10n,
+              periodLabel: l10n.monthYear(month.year, month.month),
               onExportReport: () => showDoctorReportSheet(
                 context,
                 controller: ctrl,
@@ -233,19 +234,19 @@ class _FilterChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? AppColors.tealSoft : AppColors.surface,
+          color: selected ? dotColor.withValues(alpha: 0.14) : AppColors.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? AppColors.teal : AppColors.border,
-            width: selected ? 1.4 : 1,
+            color: selected ? dotColor : AppColors.border,
+            width: selected ? 1.5 : 1,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Container(
-              width: 8,
-              height: 8,
+              width: 9,
+              height: 9,
               decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
             ),
             const SizedBox(width: 6),
@@ -254,7 +255,7 @@ class _FilterChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: selected ? AppColors.tealDark : AppColors.inkSecondary,
+                color: selected ? AppColors.ink : AppColors.inkSecondary,
               ),
             ),
           ],
@@ -267,6 +268,7 @@ class _FilterChip extends StatelessWidget {
 class _MonthCalendarCard extends StatelessWidget {
   const _MonthCalendarCard({
     required this.controller,
+    required this.l10n,
     required this.pageController,
     required this.initialPage,
     required this.visibleMonth,
@@ -279,6 +281,7 @@ class _MonthCalendarCard extends StatelessWidget {
   });
 
   final AppController controller;
+  final AppL10n l10n;
   final PageController pageController;
   final int initialPage;
   final DateKey visibleMonth;
@@ -291,11 +294,11 @@ class _MonthCalendarCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final headers = weekStart.shortDayHeaders();
+    final headers = l10n.weekHeaders(weekStart);
     final baseMonth = controller.today.firstOfMonth;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+      padding: const EdgeInsets.fromLTRB(10, 12, 10, 14),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
@@ -308,11 +311,10 @@ class _MonthCalendarCard extends StatelessWidget {
               IconButton(
                 onPressed: onPrevMonth,
                 icon: const Icon(Icons.chevron_left_rounded),
-                tooltip: 'Previous month',
               ),
               Expanded(
                 child: Text(
-                  DateFormatters.monthYear(visibleMonth.year, visibleMonth.month),
+                  l10n.monthYear(visibleMonth.year, visibleMonth.month),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
@@ -320,7 +322,6 @@ class _MonthCalendarCard extends StatelessWidget {
               IconButton(
                 onPressed: onNextMonth,
                 icon: const Icon(Icons.chevron_right_rounded),
-                tooltip: 'Next month',
               ),
             ],
           ),
@@ -331,6 +332,8 @@ class _MonthCalendarCard extends StatelessWidget {
                       child: Center(
                         child: Text(
                           h,
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -343,7 +346,7 @@ class _MonthCalendarCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 300,
+            height: 318,
             child: PageView.builder(
               controller: pageController,
               onPageChanged: onPageChanged,
@@ -399,15 +402,29 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, dotColor, dotIcon) = switch (summary.status) {
-      DayStatus.allTaken => (AppColors.emeraldSoft, AppColors.emeraldDark, Icons.check_rounded),
-      DayStatus.missed => (AppColors.redSoft, AppColors.red, null),
-      DayStatus.overdue || DayStatus.partial => (AppColors.amberSoft, AppColors.amber, null),
-      DayStatus.takeToday || DayStatus.upcomingTake => (AppColors.tealSoft, AppColors.teal, null),
-      DayStatus.skipped => (AppColors.slateSoft, AppColors.slate, null),
-      DayStatus.paused => (Colors.transparent, AppColors.inkMuted, Icons.pause_rounded),
-      _ => (Colors.transparent, AppColors.slate.withValues(alpha: 0.25), null),
+    final bg = switch (summary.status) {
+      DayStatus.allTaken => AppColors.emeraldSoft,
+      DayStatus.missed => AppColors.redSoft,
+      DayStatus.overdue || DayStatus.partial => AppColors.amberSoft,
+      DayStatus.takeToday || DayStatus.upcomingTake => AppColors.tealSoft,
+      DayStatus.skipped => AppColors.slateSoft,
+      _ => Colors.transparent,
     };
+
+    // Deduplicate medicines preserving schedule order so each scheduled medicine
+    // displays its own distinct custom color dot (up to 4 dots + "+N").
+    final seenMedIds = <String>{};
+    final dotColors = <int>[];
+    for (final dose in summary.doses) {
+      if (seenMedIds.add(dose.medicine.id)) {
+        dotColors.add(dose.medicine.colorHex);
+      }
+    }
+    final showOverflow = dotColors.length > 4;
+    final visibleDots = showOverflow
+        ? dotColors.take(3).toList()
+        : dotColors.toList();
+    final overflowCount = dotColors.length - visibleDots.length;
 
     return Opacity(
       opacity: inMonth ? 1.0 : 0.35,
@@ -438,30 +455,67 @@ class _DayCell extends StatelessWidget {
                       color: isToday ? AppColors.tealDark : AppColors.ink,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  if (dotIcon != null)
-                    Icon(dotIcon, size: 11, color: dotColor)
-                  else if (summary.status == DayStatus.restDay ||
-                      summary.status == DayStatus.empty)
+                  const SizedBox(height: 3),
+                  if (visibleDots.isNotEmpty)
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          for (var i = 0; i < visibleDots.length; i++) ...<Widget>[
+                            if (i > 0) const SizedBox(width: 2.5),
+                            Container(
+                              width: visibleDots.length >= 4 ? 5.2 : 6.0,
+                              height: visibleDots.length >= 4 ? 5.2 : 6.0,
+                              decoration: BoxDecoration(
+                                color: Color(visibleDots[i]),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                          if (overflowCount > 0) ...<Widget>[
+                            const SizedBox(width: 2),
+                            Text(
+                              '+$overflowCount',
+                              style: const TextStyle(
+                                fontSize: 7.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.inkSecondary,
+                                height: 1,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    )
+                  else if (summary.status == DayStatus.paused)
+                    const Icon(
+                      Icons.pause_rounded,
+                      size: 10,
+                      color: AppColors.inkMuted,
+                    )
+                  else
                     Container(
                       width: 8,
                       height: 2,
                       decoration: BoxDecoration(
-                        color: dotColor,
+                        color: AppColors.slate.withValues(alpha: 0.28),
                         borderRadius: BorderRadius.circular(2),
-                      ),
-                    )
-                  else
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                        color: dotColor,
-                        shape: BoxShape.circle,
                       ),
                     ),
                 ],
               ),
+              if (summary.status == DayStatus.allTaken)
+                const Positioned(
+                  top: 3,
+                  left: 3,
+                  child: Icon(
+                    Icons.check_rounded,
+                    size: 10,
+                    color: AppColors.emeraldDark,
+                  ),
+                ),
               if (summary.hasOverride)
                 const Positioned(
                   top: 3,
@@ -483,6 +537,7 @@ class _DayCell extends StatelessWidget {
 class _WeekAgendaCard extends StatelessWidget {
   const _WeekAgendaCard({
     required this.controller,
+    required this.l10n,
     required this.weekStart,
     required this.filterMedicineId,
     required this.onPrevWeek,
@@ -491,6 +546,7 @@ class _WeekAgendaCard extends StatelessWidget {
   });
 
   final AppController controller;
+  final AppL10n l10n;
   final DateKey weekStart;
   final String? filterMedicineId;
   final VoidCallback onPrevWeek;
@@ -523,7 +579,7 @@ class _WeekAgendaCard extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  '${DateFormatters.shortDateWithDay(weekStart)} – ${DateFormatters.shortDateWithDay(end)}',
+                  '${l10n.shortDateWithDay(weekStart)} – ${l10n.shortDateWithDay(end)}',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
@@ -544,12 +600,12 @@ class _WeekAgendaCard extends StatelessWidget {
                 child: Row(
                   children: <Widget>[
                     SizedBox(
-                      width: 60,
+                      width: 66,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
                           Text(
-                            DateFormatters.weekdayShort(d.date.weekday),
+                            l10n.weekdayShort(d.date.weekday),
                             style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
@@ -559,9 +615,11 @@ class _WeekAgendaCard extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            '${d.date.day} ${DateFormatters.monthShort(d.date.month)}',
+                            '${d.date.day} ${l10n.monthShort(d.date.month)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               color: AppColors.ink,
                             ),
@@ -573,8 +631,8 @@ class _WeekAgendaCard extends StatelessWidget {
                       child: d.doses.isEmpty
                           ? Text(
                               d.status == DayStatus.paused
-                                  ? 'Paused'
-                                  : 'REST DAY — no medicine',
+                                  ? l10n.paused
+                                  : l10n.heroRestTitle,
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
@@ -586,6 +644,7 @@ class _WeekAgendaCard extends StatelessWidget {
                               runSpacing: 4,
                               children: d.doses.map((dose) {
                                 final done = dose.isTaken;
+                                final medColor = Color(dose.medicine.colorHex);
                                 return Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 9,
@@ -594,18 +653,32 @@ class _WeekAgendaCard extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: done
                                         ? AppColors.emeraldSoft
-                                        : AppColors.tealSoft,
+                                        : medColor.withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Text(
-                                    '${dose.time.format12h()} ${dose.medicine.name}${done ? ' ✓' : ''}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      color: done
-                                          ? AppColors.emeraldDark
-                                          : AppColors.tealDark,
-                                    ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: <Widget>[
+                                      Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: medColor,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        '${dose.time.format12h()} ${dose.medicine.name}${done ? ' ✓' : ''}',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: done
+                                              ? AppColors.emeraldDark
+                                              : AppColors.ink,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 );
                               }).toList(),
@@ -635,21 +708,23 @@ class _WeekAgendaCard extends StatelessWidget {
 }
 
 class _LegendRow extends StatelessWidget {
-  const _LegendRow();
+  const _LegendRow({required this.l10n});
+
+  final AppL10n l10n;
 
   @override
   Widget build(BuildContext context) {
-    return const Wrap(
+    return Wrap(
       alignment: WrapAlignment.center,
       spacing: 12,
       runSpacing: 6,
       children: <Widget>[
-        _LegendItem(color: AppColors.emerald, label: 'Taken'),
-        _LegendItem(color: AppColors.teal, label: 'Take'),
-        _LegendItem(color: AppColors.amber, label: 'Partial/Due'),
-        _LegendItem(color: AppColors.red, label: 'Missed'),
-        _LegendItem(color: AppColors.slate, label: 'Rest'),
-        _LegendItem(color: AppColors.indigo, label: 'Moved'),
+        _LegendItem(color: AppColors.emerald, label: l10n.legendTaken),
+        _LegendItem(color: AppColors.teal, label: l10n.legendTake),
+        _LegendItem(color: AppColors.amber, label: l10n.legendPartial),
+        _LegendItem(color: AppColors.red, label: l10n.legendMissed),
+        _LegendItem(color: AppColors.slate, label: l10n.legendRest),
+        _LegendItem(color: AppColors.indigo, label: l10n.legendMoved),
       ],
     );
   }
