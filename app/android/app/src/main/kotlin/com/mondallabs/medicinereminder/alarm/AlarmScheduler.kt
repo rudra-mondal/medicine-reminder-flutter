@@ -214,6 +214,13 @@ object AlarmScheduler {
         val clampedMin = snoozeMinutes.coerceIn(5, 120)
         val triggerMs = System.currentTimeMillis() + clampedMin * 60_000L
 
+        val snoozeTitleFmt = SnapshotStore.readSnapshot(context)
+            ?.optJSONObject("strings")
+            ?.optString("snoozedTitleFmt", "")
+            ?.takeIf { it.isNotBlank() }
+        val snoozeTitle = snoozeTitleFmt?.replace("{name}", medicineName)
+            ?: "Snoozed: $medicineName"
+
         val obj = JSONObject()
             .put("id", notifId)
             .put("role", "snooze")
@@ -223,7 +230,7 @@ object AlarmScheduler {
             .put("mealLabel", meal)
             .put("dateIso", dateIso)
             .put("timeIso", timeIso)
-            .put("title", "Snoozed: $medicineName")
+            .put("title", snoozeTitle)
             .put("body", listOf(dosage, meal).filter { it.isNotBlank() }.joinToString(" • "))
             .put("useFullScreenAlarm", fullScreen)
             .put("isPersistentSticky", sticky)

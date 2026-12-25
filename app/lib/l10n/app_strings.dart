@@ -384,6 +384,7 @@ class AppL10n {
         'moreDosesFmt': isBangla ? 'আরও {n}টি ওষুধ আছে' : '+{n} more in app',
         'notifTakenBtn': isBangla ? 'খেয়েছি' : 'MARK TAKEN',
         'notifSnoozeFmt': isBangla ? '{min} মি. পরে' : 'Snooze {min}m',
+        'snoozedTitleFmt': isBangla ? 'আবার মনে করাচ্ছি: {name}' : 'Snoozed: {name}',
         'alarmHeader': isBangla ? 'ওষুধ খাওয়ার সময় হয়েছে' : 'TIME FOR YOUR MEDICINE',
         'alarmPreviewHeader': isBangla ? 'অ্যালার্ম প্রিভিউ' : 'PREVIEW ALARM',
         'alarmTakenBtn': isBangla ? 'খেয়েছি  ✓' : 'MARK TAKEN  ✓',

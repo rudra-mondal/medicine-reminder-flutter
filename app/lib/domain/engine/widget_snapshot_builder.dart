@@ -10,7 +10,8 @@ import 'schedule_engine.dart';
 
 /// Builds the compact, localized JSON snapshot shared with native Kotlin widgets & receivers.
 abstract final class WidgetSnapshotBuilder {
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
+  static const int cacheHorizonDays = 30;
 
   static Map<String, Object?> buildMap({
     required List<Medicine> medicines,
@@ -22,27 +23,56 @@ abstract final class WidgetSnapshotBuilder {
     final l10n = AppL10n.ofCode(settings.localeCode);
     final today = DateKey.fromDateTime(now);
     final weekStart = today.weekStartFor(settings.weekStartDay);
+    final cacheEnd = today.addDays(cacheHorizonDays);
 
-    final todaySummary = ScheduleEngine.resolveDay(
-      date: today,
+    final cachedDays = ScheduleEngine.resolveRange(
+      start: weekStart,
+      end: cacheEnd,
       medicines: medicines,
       overrides: overrides,
       logs: logs,
       now: now,
       overdueGraceMinutes: settings.overdueGraceMinutes,
     );
+    final byIso = <String, DaySummary>{
+      for (final d in cachedDays) d.date.iso: d,
+    };
 
-    final weekDays = ScheduleEngine.resolveRange(
-      start: weekStart,
-      end: weekStart.addDays(6),
-      medicines: medicines,
-      overrides: overrides,
-      logs: logs,
-      now: now,
-      overdueGraceMinutes: settings.overdueGraceMinutes,
+    final todaySummary = byIso[today.iso] ??
+        ScheduleEngine.resolveDay(
+          date: today,
+          medicines: medicines,
+          overrides: overrides,
+          logs: logs,
+          now: now,
+          overdueGraceMinutes: settings.overdueGraceMinutes,
+        );
+
+    final weekDays = List<DaySummary>.generate(
+      7,
+      (i) => byIso[weekStart.addDays(i).iso]!,
     );
 
     final nextPending = todaySummary.doses.where((d) => d.isActionable).firstOrNull;
+    final dayCache = <String, Object?>{};
+    for (final d in cachedDays) {
+      final isPast = d.date.isBefore(today);
+      dayCache[d.date.iso] = <String, Object?>{
+        'dateIso': d.date.iso,
+        'display': l10n.shortDateWithDay(d.date),
+        'dayLabel': l10n.weekdayCompact2(d.date.weekday),
+        'dayLabel3': l10n.weekdayShort(d.date.weekday),
+        'dayNumber': d.date.day,
+        'status': d.status.name,
+        'total': d.totalCount,
+        'taken': d.takenCount,
+        'pending': d.pendingCount,
+        'hasOverride': d.hasOverride,
+        'dotColors': _dedupDotColors(d),
+        if (!isPast)
+          'doses': d.doses.take(8).map((dose) => _encodeDose(dose, l10n)).toList(),
+      };
+    }
 
     return <String, Object?>{
       'schemaVersion': schemaVersion,
@@ -60,13 +90,6 @@ abstract final class WidgetSnapshotBuilder {
       'todayDoses':
           todaySummary.doses.take(8).map((d) => _encodeDose(d, l10n)).toList(),
       'weekStrip': weekDays.map((d) {
-        final seenMedIds = <String>{};
-        final dotColors = <int>[];
-        for (final dose in d.doses) {
-          if (seenMedIds.add(dose.medicine.id)) {
-            dotColors.add(dose.medicine.colorHex);
-          }
-        }
         return <String, Object?>{
           'dateIso': d.date.iso,
           'dayLabel': l10n.weekdayCompact2(d.date.weekday),
@@ -77,10 +100,22 @@ abstract final class WidgetSnapshotBuilder {
           'total': d.totalCount,
           'taken': d.takenCount,
           'hasOverride': d.hasOverride,
-          'dotColors': dotColors,
+          'dotColors': _dedupDotColors(d),
         };
       }).toList(),
+      'dayCache': dayCache,
     };
+  }
+
+  static List<int> _dedupDotColors(DaySummary d) {
+    final seenMedIds = <String>{};
+    final colors = <int>[];
+    for (final dose in d.doses) {
+      if (seenMedIds.add(dose.medicine.id)) {
+        colors.add(dose.medicine.colorHex);
+      }
+    }
+    return colors;
   }
 
   static String buildJson({

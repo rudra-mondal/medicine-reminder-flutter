@@ -86,6 +86,8 @@ abstract class NativeBridge {
 
   Future<void> sendTestNotification();
 
+  Future<void> requestNotificationPermission();
+
   Future<void> previewFullScreenAlarm();
 
   Future<SystemHealthStatus> checkSystemHealth();
@@ -242,6 +244,15 @@ class MethodChannelNativeBridge implements NativeBridge {
   }
 
   @override
+  Future<void> requestNotificationPermission() async {
+    try {
+      await _channel.invokeMethod<bool>('requestNotificationPermission');
+    } on Object {
+      // Ignore.
+    }
+  }
+
+  @override
   Future<void> previewFullScreenAlarm() async {
     try {
       await _channel.invokeMethod<bool>('previewFullScreenAlarm');
@@ -359,6 +370,9 @@ class NoopNativeBridge implements NativeBridge {
 
   @override
   Future<void> sendTestNotification() async {}
+
+  @override
+  Future<void> requestNotificationPermission() async {}
 
   @override
   Future<void> syncAlarms({

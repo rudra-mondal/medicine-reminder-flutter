@@ -12,7 +12,7 @@ abstract final class BrandColors {
 
 /// Compact, low-RAM rounded app icon widget for the cold-boot loading screen.
 ///
-/// Decodes `assets/icon/icon_full.png` capped to physical display size via [cacheWidth]
+/// Decodes `assets/icon/icon_app.png` (256x256) capped to display size via [cacheWidth]
 /// and gracefully falls back to the pure vector [BrandMark] if assets are unavailable.
 class BrandAppIcon extends StatelessWidget {
   const BrandAppIcon({
@@ -33,7 +33,7 @@ class BrandAppIcon extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: Image.asset(
-        'assets/icon/icon_full.png',
+        'assets/icon/icon_app.png',
         width: size,
         height: size,
         fit: BoxFit.cover,

@@ -68,8 +68,8 @@ class NotificationPlan {
 /// - Caps primary triggers at [maxPrimaryTriggers] (safe for OEM Android AlarmManager caps).
 /// - Always schedules a next-day midnight rollover (`00:00:05`) for automatic widget flips.
 abstract final class NotificationPlanner {
-  static const int defaultHorizonDays = 14;
-  static const int maxPrimaryTriggers = 120;
+  static const int defaultHorizonDays = 30;
+  static const int maxPrimaryTriggers = 180;
 
   static NotificationPlan buildPlan({
     required List<Medicine> medicines,

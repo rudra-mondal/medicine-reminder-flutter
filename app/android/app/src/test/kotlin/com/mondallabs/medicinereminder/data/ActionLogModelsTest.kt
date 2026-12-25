@@ -179,4 +179,82 @@ class ActionLogModelsTest {
         assertEquals("খেয়েছি ✓", out.getJSONObject("strings").getString("markTaken"))
         assertEquals("allTaken", out.getString("todayStatus"))
     }
+
+    @Test
+    fun resolveSnapshotForDate_rollsAcrossMidnightAndWeekBoundaryUsingDayCache() {
+        val daySat = JSONObject()
+            .put("dateIso", "2026-12-26")
+            .put("display", "Sat, 26 Dec")
+            .put("dayLabel", "Sa")
+            .put("dayLabel3", "Sat")
+            .put("dayNumber", 26)
+            .put("status", "takeToday")
+            .put("total", 1)
+            .put("taken", 0)
+            .put("pending", 1)
+            .put("hasOverride", false)
+            .put("dotColors", JSONArray().put(0xFFF06E53L))
+            .put(
+                "doses",
+                JSONArray().put(
+                    JSONObject()
+                        .put("medicineId", "med-future")
+                        .put("medicineName", "Night Cap")
+                        .put("dateIso", "2026-12-26")
+                        .put("timeIso", "23:00")
+                        .put("timeLabel", "11:00 PM")
+                        .put("isTaken", false)
+                        .put("isSkipped", false),
+                ),
+            )
+        val daySun = JSONObject()
+            .put("dateIso", "2026-12-27")
+            .put("display", "Sun, 27 Dec")
+            .put("dayLabel", "Su")
+            .put("dayLabel3", "Sun")
+            .put("dayNumber", 27)
+            .put("status", "restDay")
+            .put("total", 0)
+            .put("taken", 0)
+            .put("pending", 0)
+            .put("hasOverride", false)
+            .put("dotColors", JSONArray())
+            .put("doses", JSONArray())
+
+        val base = JSONObject(sampleSnapshot(todayIso = "2026-12-25"))
+            .put("weekStartDay", "saturday")
+            .put(
+                "dayCache",
+                JSONObject()
+                    .put("2026-12-26", daySat)
+                    .put("2026-12-27", daySun),
+            )
+
+        val resolved = ActionLogModels.resolveSnapshotForDate(base.toString(), "2026-12-26")!!
+        assertFalse(ActionLogModels.needsDayRollover(resolved.toString(), "2026-12-26"))
+        assertEquals("2026-12-26", resolved.getString("todayIso"))
+        assertEquals("Sat, 26 Dec", resolved.getString("todayDisplay"))
+        assertEquals("Night Cap", resolved.getJSONObject("nextDose").getString("medicineName"))
+        val strip = resolved.getJSONArray("weekStrip")
+        assertEquals(2, strip.length())
+        assertTrue(strip.getJSONObject(0).getBoolean("isToday"))
+        assertEquals(0xFFF06E53L.toInt(), strip.getJSONObject(0).getJSONArray("dotColors").getLong(0).toInt())
+
+        // Closed-app widget tap on Day 2 persists into dayCache and blocks future nag alerts.
+        val patched = ActionLogModels.patchSnapshotForAction(
+            rawSnapshot = base.toString(),
+            medicineId = "med-future",
+            dateIso = "2026-12-26",
+            timeIso = "23:00",
+            status = "taken",
+            timestampMs = 9999L,
+        )
+        val afterTap = ActionLogModels.resolveSnapshotForDate(patched, "2026-12-26")!!
+        assertEquals("allTaken", afterTap.getString("todayStatus"))
+        assertTrue(ActionLogModels.isDoseCompleted(JSONObject(patched!!), "med-future", "2026-12-26", "23:00"))
+
+        // Past the 30-day cache falls back gracefully to needsDayRollover == true.
+        val expired = ActionLogModels.resolveSnapshotForDate(base.toString(), "2027-03-01")!!
+        assertTrue(ActionLogModels.needsDayRollover(expired.toString(), "2027-03-01"))
+    }
 }

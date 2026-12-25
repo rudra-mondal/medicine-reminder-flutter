@@ -1,11 +1,13 @@
 package com.mondallabs.medicinereminder
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
@@ -101,6 +103,15 @@ class MainActivity : FlutterActivity() {
                     }
                     "sendTestNotification" -> {
                         sendTestNotification()
+                        result.success(true)
+                    }
+                    "requestNotificationPermission" -> {
+                        if (Build.VERSION.SDK_INT >= 33 &&
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                            PackageManager.PERMISSION_GRANTED
+                        ) {
+                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+                        }
                         result.success(true)
                     }
                     "previewFullScreenAlarm" -> {

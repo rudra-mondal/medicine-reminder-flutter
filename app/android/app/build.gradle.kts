@@ -63,8 +63,35 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // App uses Android's built-in SQLite via sqflite; sqlite3 native lib is test-only (sqflite_common_ffi).
+            excludes += listOf("**/libsqlite3.so")
+        }
+    }
+
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+}
+
+// Strip unused Lucide variable-weight fonts (~1.5 MB) and web service worker from merged assets.
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("Assets")) {
+        doLast {
+            outputs.files.files.forEach { dir ->
+                if (dir.isDirectory) {
+                    dir.walkTopDown()
+                        .filter { f ->
+                            f.isFile && (
+                                f.name.startsWith("LucideVariable-") ||
+                                    f.name == "notifications_service_worker.js"
+                                )
+                        }
+                        .forEach { it.delete() }
+                }
+            }
+        }
     }
 }
 

@@ -188,7 +188,7 @@ void main() {
         now: DateTime(2026, 12, 25, 8, 0),
       );
       final map = jsonDecode(jsonStr) as Map<String, Object?>;
-      expect(map['schemaVersion'], 2);
+      expect(map['schemaVersion'], 3);
       expect(map['localeCode'], 'en');
       expect(map['todayStatus'], 'takeToday');
       expect(map.containsKey('tomorrowSummary'), isFalse);
@@ -197,7 +197,10 @@ void main() {
       expect(strip.length, 7);
       expect((strip.first as Map<Object?, Object?>)['dayLabel3'], 'Sat');
       expect((strip.last as Map<Object?, Object?>)['isToday'], isTrue); // Fri
-      expect(jsonStr.length, lessThan(4096));
+      final dayCache = map['dayCache'] as Map<Object?, Object?>;
+      expect(dayCache.containsKey('2026-12-25'), isTrue);
+      expect(dayCache.containsKey('2027-01-24'), isTrue); // 30 days ahead cached!
+      expect(jsonStr.length, lessThan(32768));
     });
 
     test('emits native Bangladeshi Bengali strings keeping English digits in v2 snapshot', () {
@@ -220,9 +223,10 @@ void main() {
       expect(strings['markTaken'], 'খেয়েছি');
       expect(strings['notifSnoozeFmt'], '{min} মি. পরে');
       expect(strings['alarmPreviewHeader'], 'অ্যালার্ম প্রিভিউ');
+      expect(strings['snoozedTitleFmt'], 'আবার মনে করাচ্ছি: {name}');
       expect(strings['restDayRow'], 'আজ কোনো ওষুধ নেই');
       expect(map['todayDisplay'].toString(), contains('25'));
-      expect(jsonStr.length, lessThan(6144));
+      expect(jsonStr.length, lessThan(32768));
     });
 
     test('weekStrip emits deduplicated per-medicine dotColors matching Calendar', () {

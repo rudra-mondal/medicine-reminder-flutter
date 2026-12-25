@@ -39,14 +39,20 @@ object ActionLogModels {
         timeIso: String,
     ): Boolean {
         if (snapshot == null) return false
-        val doses = snapshot.optJSONArray("todayDoses") ?: return false
-        for (i in 0 until doses.length()) {
-            val d = doses.optJSONObject(i) ?: continue
-            if (d.optString("medicineId") == medicineId &&
-                d.optString("dateIso") == dateIso &&
-                d.optString("timeIso") == timeIso
-            ) {
-                return d.optBoolean("isTaken", false) || d.optBoolean("isSkipped", false)
+        val dayCache = snapshot.optJSONObject("dayCache")
+        val cachedDoses = dayCache?.optJSONObject(dateIso)?.optJSONArray("doses")
+        val candidates = listOfNotNull(snapshot.optJSONArray("todayDoses"), cachedDoses)
+        for (doses in candidates) {
+            for (i in 0 until doses.length()) {
+                val d = doses.optJSONObject(i) ?: continue
+                if (d.optString("medicineId") == medicineId &&
+                    d.optString("dateIso") == dateIso &&
+                    d.optString("timeIso") == timeIso
+                ) {
+                    if (d.optBoolean("isTaken", false) || d.optBoolean("isSkipped", false)) {
+                        return true
+                    }
+                }
             }
         }
         return false
@@ -101,8 +107,71 @@ object ActionLogModels {
         timestampMs: Long,
     ): String? {
         val snap = parseSnapshotSafely(rawSnapshot) ?: return rawSnapshot
-        val doses = snap.optJSONArray("todayDoses") ?: return snap.toString()
+        var anyModified = false
 
+        val doses = snap.optJSONArray("todayDoses")
+        if (doses != null) {
+            val patched = patchDoseArray(doses, medicineId, dateIso, timeIso, status, timestampMs)
+            if (patched != null) {
+                anyModified = true
+                snap.put("todayTaken", patched.taken)
+                snap.put("todayPending", patched.pending)
+                snap.put("todayTotal", patched.total)
+                snap.put("todayStatus", patched.status)
+                if (patched.nextPending != null) {
+                    snap.put("nextDose", JSONObject(patched.nextPending.toString()))
+                } else {
+                    snap.put("nextDose", JSONObject.NULL)
+                }
+
+                val strip = snap.optJSONArray("weekStrip")
+                if (strip != null) {
+                    for (i in 0 until strip.length()) {
+                        val cell = strip.optJSONObject(i) ?: continue
+                        if (cell.optString("dateIso") == dateIso) {
+                            cell.put("status", patched.status)
+                            cell.put("taken", patched.taken)
+                            cell.put("total", patched.total)
+                        }
+                    }
+                }
+            }
+        }
+
+        // Also patch the 30-day autonomous cache so closed-app actions persist across midnight.
+        val dayCache = snap.optJSONObject("dayCache")
+        val dayEntry = dayCache?.optJSONObject(dateIso)
+        val cachedDoses = dayEntry?.optJSONArray("doses")
+        if (dayEntry != null && cachedDoses != null) {
+            val patchedDay = patchDoseArray(cachedDoses, medicineId, dateIso, timeIso, status, timestampMs)
+            if (patchedDay != null) {
+                anyModified = true
+                dayEntry.put("taken", patchedDay.taken)
+                dayEntry.put("pending", patchedDay.pending)
+                dayEntry.put("total", patchedDay.total)
+                dayEntry.put("status", patchedDay.status)
+            }
+        }
+
+        return if (anyModified) snap.toString() else snap.toString()
+    }
+
+    private data class PatchedSummary(
+        val taken: Int,
+        val pending: Int,
+        val total: Int,
+        val status: String,
+        val nextPending: JSONObject?,
+    )
+
+    private fun patchDoseArray(
+        doses: JSONArray,
+        medicineId: String,
+        dateIso: String,
+        timeIso: String,
+        status: String,
+        timestampMs: Long,
+    ): PatchedSummary? {
         var modified = false
         var takenCount = 0
         var skippedCount = 0
@@ -153,41 +222,120 @@ object ActionLogModels {
             }
         }
 
-        if (!modified) return snap.toString()
-
+        if (!modified) return null
         val total = doses.length()
-        val newTodayStatus = when {
-            total == 0 -> snap.optString("todayStatus", "restDay")
+        val newStatus = when {
+            total == 0 -> "restDay"
             takenCount == total -> "allTaken"
             skippedCount == total -> "skipped"
             takenCount > 0 && takenCount + skippedCount == total -> "allTaken"
             takenCount > 0 -> "partial"
             else -> "takeToday"
         }
+        return PatchedSummary(takenCount, pendingCount, total, newStatus, nextPending)
+    }
 
-        snap.put("todayTaken", takenCount)
-        snap.put("todayPending", pendingCount)
-        snap.put("todayTotal", total)
-        snap.put("todayStatus", newTodayStatus)
-        if (nextPending != null) {
-            snap.put("nextDose", JSONObject(nextPending.toString()))
-        } else {
-            snap.put("nextDose", JSONObject.NULL)
-        }
+    /**
+     * Resolves the effective widget snapshot for [actualTodayIso] using the embedded 30-day
+     * `dayCache` when the app has not been opened since midnight. Rebuilds `weekStrip` cleanly
+     * with exact status tints and `dotColors` for the week containing [actualTodayIso].
+     */
+    fun resolveSnapshotForDate(rawSnapshot: String?, actualTodayIso: String): JSONObject? {
+        val base = parseSnapshotSafely(rawSnapshot) ?: return null
+        if (base.optString("todayIso", "") == actualTodayIso) return base
 
-        // Update today cell inside weekStrip so Weekly Strip widget flips instantly too.
-        val strip = snap.optJSONArray("weekStrip")
-        if (strip != null) {
-            for (i in 0 until strip.length()) {
-                val cell = strip.optJSONObject(i) ?: continue
-                if (cell.optBoolean("isToday", false) || cell.optString("dateIso") == dateIso) {
-                    cell.put("status", newTodayStatus)
-                    cell.put("taken", takenCount)
-                    cell.put("total", total)
-                }
+        val dayCache = base.optJSONObject("dayCache") ?: return base
+        val targetDay = dayCache.optJSONObject(actualTodayIso) ?: return base
+
+        val resolved = JSONObject(base.toString())
+        val doses = targetDay.optJSONArray("doses") ?: JSONArray()
+        var nextPending: JSONObject? = null
+        for (i in 0 until doses.length()) {
+            val d = doses.optJSONObject(i) ?: continue
+            if (!d.optBoolean("isTaken", false) && !d.optBoolean("isSkipped", false)) {
+                nextPending = d
+                break
             }
         }
-        return snap.toString()
+
+        resolved.put("todayIso", actualTodayIso)
+        resolved.put("todayDisplay", targetDay.optString("display", base.optString("todayDisplay", "Today")))
+        resolved.put("todayStatus", targetDay.optString("status", "restDay"))
+        resolved.put("todayTotal", targetDay.optInt("total", doses.length()))
+        resolved.put("todayTaken", targetDay.optInt("taken", 0))
+        resolved.put("todayPending", targetDay.optInt("pending", 0))
+        resolved.put("todayDoses", doses)
+        if (nextPending != null) {
+            resolved.put("nextDose", JSONObject(nextPending.toString()))
+        } else {
+            resolved.put("nextDose", JSONObject.NULL)
+        }
+
+        // Rebuild 7-day weekStrip around actualTodayIso honoring weekStartDay.
+        val weekStartIso = computeWeekStartIso(actualTodayIso, base.optString("weekStartDay", "saturday"))
+        if (weekStartIso != null) {
+            val newStrip = JSONArray()
+            for (offset in 0..6) {
+                val iso = addDaysIso(weekStartIso, offset) ?: continue
+                val cached = dayCache.optJSONObject(iso)
+                if (cached != null) {
+                    newStrip.put(
+                        JSONObject()
+                            .put("dateIso", iso)
+                            .put("dayLabel", cached.optString("dayLabel", "-"))
+                            .put("dayLabel3", cached.optString("dayLabel3", ""))
+                            .put("dayNumber", cached.optInt("dayNumber", iso.substring(8, 10).toIntOrNull() ?: 0))
+                            .put("status", cached.optString("status", "restDay"))
+                            .put("isToday", iso == actualTodayIso)
+                            .put("total", cached.optInt("total", 0))
+                            .put("taken", cached.optInt("taken", 0))
+                            .put("hasOverride", cached.optBoolean("hasOverride", false))
+                            .put("dotColors", cached.optJSONArray("dotColors") ?: JSONArray()),
+                    )
+                }
+            }
+            if (newStrip.length() > 0) {
+                resolved.put("weekStrip", newStrip)
+            }
+        }
+        return resolved
+    }
+
+    private fun parseIsoToCalendar(iso: String): java.util.Calendar? {
+        if (!Regex("^\\d{4}-\\d{2}-\\d{2}$").matches(iso)) return null
+        val y = iso.substring(0, 4).toIntOrNull() ?: return null
+        val m = iso.substring(5, 7).toIntOrNull() ?: return null
+        val d = iso.substring(8, 10).toIntOrNull() ?: return null
+        return java.util.Calendar.getInstance(java.util.Locale.US).apply {
+            clear()
+            set(y, m - 1, d, 12, 0, 0)
+        }
+    }
+
+    private fun formatCalendarIso(cal: java.util.Calendar): String {
+        val y = cal.get(java.util.Calendar.YEAR)
+        val m = cal.get(java.util.Calendar.MONTH) + 1
+        val d = cal.get(java.util.Calendar.DAY_OF_MONTH)
+        return String.format(java.util.Locale.US, "%04d-%02d-%02d", y, m, d)
+    }
+
+    private fun addDaysIso(iso: String, days: Int): String? {
+        val cal = parseIsoToCalendar(iso) ?: return null
+        cal.add(java.util.Calendar.DAY_OF_MONTH, days)
+        return formatCalendarIso(cal)
+    }
+
+    private fun computeWeekStartIso(iso: String, weekStartDay: String): String? {
+        val cal = parseIsoToCalendar(iso) ?: return null
+        val targetStart = when (weekStartDay.lowercase(java.util.Locale.US)) {
+            "sunday" -> java.util.Calendar.SUNDAY
+            "monday" -> java.util.Calendar.MONDAY
+            else -> java.util.Calendar.SATURDAY
+        }
+        val currentDow = cal.get(java.util.Calendar.DAY_OF_WEEK)
+        val delta = (currentDow - targetStart + 7) % 7
+        cal.add(java.util.Calendar.DAY_OF_MONTH, -delta)
+        return formatCalendarIso(cal)
     }
 
     /**

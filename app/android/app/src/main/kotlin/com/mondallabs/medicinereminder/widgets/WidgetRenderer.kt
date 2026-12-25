@@ -31,12 +31,11 @@ object WidgetRenderer {
 
     fun refreshAll(context: Context) {
         val mgr = AppWidgetManager.getInstance(context)
-        val snap = SnapshotStore.readSnapshot(context)
+        val rawSnap = SnapshotStore.readSnapshotRaw(context)
         val actualTodayIso = isoFormat.format(Date())
-        val staleDay = ActionLogModels.needsDayRollover(
-            SnapshotStore.readSnapshotRaw(context),
-            actualTodayIso,
-        )
+        val snap = ActionLogModels.resolveSnapshotForDate(rawSnap, actualTodayIso)
+        val staleDay = snap == null ||
+            ActionLogModels.needsDayRollover(snap.toString(), actualTodayIso)
 
         updateBadgeWidgets(context, mgr, snap, staleDay)
         updateTodayStatusWidgets(context, mgr, snap, staleDay)
