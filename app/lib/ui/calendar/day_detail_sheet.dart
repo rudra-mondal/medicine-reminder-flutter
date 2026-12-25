@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/date_formatters.dart';
 import '../../core/time/date_key.dart';
@@ -200,7 +201,7 @@ class _DayDetailSheetBody extends StatelessWidget {
                     child: Row(
                       children: <Widget>[
                         Icon(
-                          Icons.swap_horiz_rounded,
+                          LucideIcons.arrowLeftRight,
                           color: p.indigo,
                           size: 18,
                         ),
@@ -241,7 +242,7 @@ class _DayDetailSheetBody extends StatelessWidget {
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   onPressed: () => _openAddExtraDose(context),
-                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  icon: const Icon(LucideIcons.circlePlus),
                   label: Text(l10n.addExtraDose),
                 ),
               ],
@@ -356,7 +357,7 @@ class _DayDetailSheetBody extends StatelessWidget {
                                 if (selectedUnits < 0.5) selectedUnits = 0.5;
                               })
                           : null,
-                      icon: const Icon(Icons.remove_rounded),
+                      icon: const Icon(LucideIcons.minus),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -373,7 +374,7 @@ class _DayDetailSheetBody extends StatelessWidget {
                                         1000.0;
                               })
                           : null,
-                      icon: const Icon(Icons.add_rounded),
+                      icon: const Icon(LucideIcons.plus),
                     ),
                   ],
                 ),
@@ -406,7 +407,7 @@ class _DayDetailSheetBody extends StatelessWidget {
                       );
                     }
                   },
-                  icon: const Icon(Icons.schedule_rounded),
+                  icon: const Icon(LucideIcons.clock),
                   label: Text(
                     bn
                         ? 'সময়: ${selectedTime.format12h()}'
@@ -587,21 +588,21 @@ class _CalendarDoseRow extends StatelessWidget {
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
-                  icon: const Icon(Icons.check_rounded, size: 17),
+                  icon: const Icon(LucideIcons.check, size: 17),
                   label: Text(l10n.markTaken),
                 ),
               if (!isFuture && dose.isTaken)
                 OutlinedButton.icon(
                   onPressed: onUndo,
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
-                  icon: const Icon(Icons.close_rounded, size: 16),
+                  icon: const Icon(LucideIcons.x, size: 16),
                   label: Text(l10n.notTaken),
                 ),
               if (!isFuture && dose.isSkipped)
                 OutlinedButton.icon(
                   onPressed: onUndo,
                   style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
-                  icon: const Icon(Icons.undo_rounded, size: 16),
+                  icon: const Icon(LucideIcons.undo2, size: 16),
                   label: Text(l10n.undo),
                 ),
               if (!isFuture && !dose.isSkipped && !dose.isTaken)
@@ -615,7 +616,7 @@ class _CalendarDoseRow extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: onShiftDose,
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
-                icon: const Icon(Icons.drive_file_move_outline, size: 16),
+                icon: const Icon(LucideIcons.arrowRightLeft, size: 16),
                 label: Text(l10n.moveDay),
               ),
               if (isFuture)

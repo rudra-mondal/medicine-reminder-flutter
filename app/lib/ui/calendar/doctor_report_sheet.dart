@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/date_formatters.dart';
@@ -120,7 +121,7 @@ class _DoctorReportBodyState extends State<_DoctorReportBody> {
           const SizedBox(height: 18),
           FilledButton.icon(
             onPressed: _exporting ? null : () => _export(start, end, shareText: true),
-            icon: const Icon(Icons.share_rounded),
+            icon: const Icon(LucideIcons.share2),
             label: Text(
               _exporting
                   ? (l10n.isBangla ? 'তৈরি হচ্ছে...' : 'Generating...')
@@ -130,7 +131,7 @@ class _DoctorReportBodyState extends State<_DoctorReportBody> {
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _exporting ? null : () => _export(start, end, shareText: false),
-            icon: const Icon(Icons.table_chart_outlined),
+            icon: const Icon(LucideIcons.table),
             label: Text(
               l10n.isBangla ? 'CSV স্প্রেডশিট সেভ ও শেয়ার করুন' : 'Save & Share Spreadsheet (.CSV)',
             ),

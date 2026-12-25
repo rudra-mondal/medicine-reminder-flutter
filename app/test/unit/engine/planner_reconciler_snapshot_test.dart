@@ -215,14 +215,33 @@ void main() {
       final map = jsonDecode(jsonStr) as Map<String, Object?>;
       expect(map['localeCode'], 'bn');
       final strings = (map['strings']! as Map<Object?, Object?>);
-      expect(strings['takeToday'], 'আজ ওষুধ খেতে হবে');
-      expect(strings['restDay'], 'আজ কোনো ওষুধ নেই');
-      expect(strings['markTaken'], 'খেয়েছি ✓');
+      expect(strings['takeToday'], 'আজ ওষুধ আছে');
+      expect(strings['restDay'], 'আজ বিরতি');
+      expect(strings['markTaken'], 'খেয়েছি');
       expect(strings['notifSnoozeFmt'], '{min} মি. পরে');
       expect(strings['alarmPreviewHeader'], 'অ্যালার্ম প্রিভিউ');
       expect(strings['restDayRow'], 'আজ কোনো ওষুধ নেই');
       expect(map['todayDisplay'].toString(), contains('25'));
       expect(jsonStr.length, lessThan(6144));
+    });
+
+    test('weekStrip emits deduplicated per-medicine dotColors matching Calendar', () {
+      final m1 = _med(id: 'm1', times: <TimeOfDayKey>[TimeOfDayKey(9, 0), TimeOfDayKey(21, 0)])
+          .copyWith(colorHex: 0xFF0EA5E9);
+      final m2 = _med(id: 'm2', times: <TimeOfDayKey>[TimeOfDayKey(15, 0)])
+          .copyWith(colorHex: 0xFFF06E53);
+      final map = WidgetSnapshotBuilder.buildMap(
+        medicines: <Medicine>[m1, m2],
+        overrides: const <DayOverride>[],
+        logs: const <DoseLog>[],
+        settings: const AppSettings(weekStartDay: WeekStartDay.saturday),
+        now: DateTime(2026, 12, 25, 8, 0), // Fri (take day)
+      );
+      final strip = map['weekStrip']! as List<Map<String, Object?>>;
+      // Fri Dec 25 is take day: m1 has 2 doses (deduped) + m2 has 1 dose -> 2 distinct dots.
+      expect(strip.last['dotColors'], <int>[0xFF0EA5E9, 0xFFF06E53]);
+      // Thu Dec 24 is rest day (every 2 days anchored on Dec 25) -> empty dotColors.
+      expect(strip[5]['dotColors'], isEmpty);
     });
   });
 }

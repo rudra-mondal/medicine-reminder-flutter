@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/media/photo_store.dart';
 import '../../domain/models/medicine.dart';
@@ -23,14 +24,14 @@ class PillBadge extends StatelessWidget {
   final double size;
 
   static IconData iconForShape(PillShape shape) => switch (shape) {
-        PillShape.tablet => Icons.medication_rounded,
-        PillShape.capsule => Icons.medication_liquid_outlined,
-        PillShape.round => Icons.circle_rounded,
-        PillShape.drops => Icons.water_drop_rounded,
-        PillShape.syrup => Icons.local_drink_rounded,
-        PillShape.injection => Icons.vaccines_rounded,
-        PillShape.inhaler => Icons.air_rounded,
-        PillShape.sachet => Icons.inventory_2_rounded,
+        PillShape.tablet => LucideIcons.tablets,
+        PillShape.capsule => LucideIcons.pill,
+        PillShape.round => LucideIcons.disc,
+        PillShape.drops => LucideIcons.droplets,
+        PillShape.syrup => LucideIcons.flaskConical,
+        PillShape.injection => LucideIcons.syringe,
+        PillShape.inhaler => LucideIcons.wind,
+        PillShape.sachet => LucideIcons.package,
       };
 
   @override
@@ -249,7 +250,7 @@ class _HoldToEditButtonState extends State<HoldToEditButton>
                           color: p.tealDark,
                         )
                       : Icon(
-                          Icons.lock_open_rounded,
+                          LucideIcons.lockOpen,
                           size: 15,
                           color: p.inkSecondary,
                         ),
@@ -374,7 +375,7 @@ class _HoldToSkipButtonState extends State<HoldToSkipButton>
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: <Widget>[
                       Icon(
-                        Icons.skip_next_rounded,
+                        LucideIcons.skipForward,
                         size: 18,
                         color: Color.lerp(
                           p.inkSecondary,

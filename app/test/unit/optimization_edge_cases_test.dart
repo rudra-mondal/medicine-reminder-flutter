@@ -4,6 +4,7 @@ import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:medicine_reminder/core/time/clock.dart';
 import 'package:medicine_reminder/core/time/date_key.dart';
 import 'package:medicine_reminder/core/time/time_of_day_key.dart';
@@ -332,7 +333,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('1 দিন পর পর'), findsWidgets);
-      final addBtn = find.byIcon(Icons.add_rounded).first;
+      final addBtn = find.byIcon(LucideIcons.plus).first;
       await tester.tap(addBtn);
       await tester.pumpAndSettle();
       expect(find.text('2 দিন পর পর'), findsWidgets);

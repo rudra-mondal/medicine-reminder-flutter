@@ -528,10 +528,11 @@ CREATE TABLE processed_native_actions (
       await tester.tap(find.text('পরের ধাপ'));
       await tester.pumpAndSettle();
 
-      // Step 2: Days & Duration
+      // Step 2: Days & Duration (now hosts the live 14-day preview strip!)
       expect(find.textContaining('ধাপ 2/5'), findsOneWidget);
       expect(find.text('কয় দিন'), findsOneWidget);
       expect(find.text('মোট সংখ্যা'), findsOneWidget);
+      expect(find.textContaining('আগামী 14 দিনের তালিকা'), findsOneWidget);
       await tester.tap(find.text('দিন পর পর'));
       await tester.pumpAndSettle();
       expect(find.text('1 দিন পর পর'), findsWidgets);
@@ -566,11 +567,22 @@ CREATE TABLE processed_native_actions (
       await tester.tap(find.text('পরের ধাপ'));
       await tester.pumpAndSettle();
 
-      // Step 5: Optional Alarm defaults (9:00 AM & 11:00 PM) + More options
+      // Step 5: Optional Alarm defaults (9:00 AM & 11:00 PM) + More options (14-day preview moved to Step 2)
       expect(find.textContaining('ধাপ 5/5'), findsOneWidget);
       expect(find.textContaining('9:00 AM'), findsWidgets);
       expect(find.textContaining('11:00 PM'), findsWidgets);
       expect(find.textContaining('আরও অপশন'), findsOneWidget);
+      expect(find.textContaining('আগামী 14 দিনের তালিকা'), findsNothing);
+
+      // Verify compact Bengali widget headline & unambiguous short weekdays
+      expect(AppL10n.bn.nativeWidgetStrings()['takeToday'], 'আজ ওষুধ আছে');
+      expect(AppL10n.bn.weekdayCompact2(DateTime.saturday), 'শনি');
+      expect(AppL10n.bn.weekdayCompact2(DateTime.sunday), 'রবি');
+      expect(AppL10n.bn.weekdayCompact2(DateTime.monday), 'সোম');
+      expect(AppL10n.bn.weekdayCompact2(DateTime.tuesday), 'মঙ্গ');
+      expect(AppL10n.bn.weekdayCompact2(DateTime.wednesday), 'বুধ');
+      expect(AppL10n.bn.weekdayCompact2(DateTime.thursday), 'বৃহ');
+      expect(AppL10n.bn.weekdayCompact2(DateTime.friday), 'শুক্র');
     });
 
     test('MealTiming helpers & auto-adaptation isolate belas across planner and widgets', () {

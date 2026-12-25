@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
 import '../../core/security/input_validator.dart';
 import '../../core/security/path_guard.dart';
@@ -41,13 +42,13 @@ class SettingsScreen extends StatelessWidget {
               children: <Widget>[
                 ListTile(
                   leading: _LeadingIcon(
-                    icon: Icons.verified_user_rounded,
+                    icon: LucideIcons.shieldCheck,
                     color: p.emerald,
                     bg: p.emeraldSoft,
                   ),
                   title: Text(l10n.phoneChecklistTitle),
                   subtitle: Text(l10n.phoneChecklistSubtitle),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: const Icon(LucideIcons.chevronRight, size: 20),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) =>
@@ -70,7 +71,7 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 ListTile(
                   leading: _LeadingIcon(
-                    icon: Icons.save_alt_rounded,
+                    icon: LucideIcons.hardDriveDownload,
                     color: p.tealDark,
                     bg: p.tealSoft,
                   ),
@@ -101,7 +102,7 @@ class SettingsScreen extends StatelessWidget {
                 const Divider(indent: 68),
                 ListTile(
                   leading: _LeadingIcon(
-                    icon: Icons.upload_file_rounded,
+                    icon: LucideIcons.hardDriveUpload,
                     color: p.indigo,
                     bg: p.indigoSoft,
                   ),
@@ -124,8 +125,8 @@ class SettingsScreen extends StatelessWidget {
                         children: <Widget>[
                           _LeadingIcon(
                             icon: s.isDarkMode
-                                ? Icons.dark_mode_rounded
-                                : Icons.light_mode_rounded,
+                                ? LucideIcons.moon
+                                : LucideIcons.sun,
                             color: p.toggleFg,
                             bg: p.toggleBg,
                           ),
@@ -149,12 +150,12 @@ class SettingsScreen extends StatelessWidget {
                           segments: <ButtonSegment<String>>[
                             ButtonSegment<String>(
                               value: 'light',
-                              icon: const Icon(Icons.light_mode_rounded, size: 17),
+                              icon: const Icon(LucideIcons.sun, size: 17),
                               label: Text(l10n.themeLight),
                             ),
                             ButtonSegment<String>(
                               value: 'dark',
-                              icon: const Icon(Icons.dark_mode_rounded, size: 17),
+                              icon: const Icon(LucideIcons.moon, size: 17),
                               label: Text(l10n.themeDark),
                             ),
                           ],
@@ -217,7 +218,7 @@ class SettingsScreen extends StatelessWidget {
                       Row(
                         children: <Widget>[
                           _LeadingIcon(
-                            icon: Icons.translate_rounded,
+                            icon: LucideIcons.languages,
                             color: p.tealDark,
                             bg: p.tealSoft,
                           ),

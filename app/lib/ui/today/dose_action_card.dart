@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/date_formatters.dart';
 import '../../domain/models/dose_slot.dart';
@@ -124,7 +125,7 @@ class DoseActionCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: <Widget>[
                               Icon(
-                                Icons.alarm_rounded,
+                                LucideIcons.alarmClock,
                                 size: 13,
                                 color: p.inkMuted,
                               ),
@@ -247,7 +248,7 @@ class DoseActionCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(54),
                 ),
-                icon: const Icon(Icons.close_rounded, size: 20),
+                icon: const Icon(LucideIcons.x, size: 19),
                 label: Text(l10n.notTaken),
               ),
             )
@@ -256,7 +257,7 @@ class DoseActionCard extends StatelessWidget {
               alignment: Alignment.centerRight,
               child: OutlinedButton.icon(
                 onPressed: onUndo,
-                icon: const Icon(Icons.undo_rounded, size: 18),
+                icon: const Icon(LucideIcons.undo2, size: 18),
                 label: Text(l10n.undo),
               ),
             )
@@ -271,7 +272,7 @@ class DoseActionCard extends StatelessWidget {
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(54),
                   ),
-                  icon: const Icon(Icons.check_circle_rounded, size: 22),
+                  icon: const Icon(LucideIcons.circleCheck, size: 21),
                   label: Text(l10n.markTaken),
                 ),
                 const SizedBox(height: 8),
@@ -281,7 +282,7 @@ class DoseActionCard extends StatelessWidget {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: onSnooze,
-                          icon: const Icon(Icons.snooze_rounded, size: 18),
+                          icon: const Icon(LucideIcons.timer, size: 18),
                           label: Text(
                             l10n.snoozeMinutes(
                                 dose.medicine.alertPolicy.snoozeMinutes),

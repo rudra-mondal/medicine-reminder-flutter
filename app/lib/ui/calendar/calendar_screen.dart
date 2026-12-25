@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/date_key.dart';
 import '../../domain/models/dose_slot.dart';
@@ -103,7 +104,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       foregroundColor: p.tealDark,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
-                    icon: const Icon(Icons.today_rounded, size: 17),
+                    icon: const Icon(LucideIcons.calendarCheck, size: 17),
                     label: Text(l10n.jumpToToday),
                   ),
                   const SizedBox(width: 8),
@@ -313,7 +314,7 @@ class _MonthCalendarCard extends StatelessWidget {
             children: <Widget>[
               IconButton(
                 onPressed: onPrevMonth,
-                icon: const Icon(Icons.chevron_left_rounded),
+                icon: const Icon(LucideIcons.chevronLeft),
               ),
               Expanded(
                 child: Text(
@@ -324,7 +325,7 @@ class _MonthCalendarCard extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onNextMonth,
-                icon: const Icon(Icons.chevron_right_rounded),
+                icon: const Icon(LucideIcons.chevronRight),
               ),
             ],
           ),
@@ -495,7 +496,7 @@ class _DayCell extends StatelessWidget {
                     )
                   else if (summary.status == DayStatus.paused)
                     Icon(
-                      Icons.pause_rounded,
+                      LucideIcons.pause,
                       size: 10,
                       color: p.inkMuted,
                     )
@@ -515,7 +516,7 @@ class _DayCell extends StatelessWidget {
                   top: 3,
                   left: 3,
                   child: Icon(
-                    Icons.check_rounded,
+                    LucideIcons.check,
                     size: 10,
                     color: p.emeraldDark,
                   ),
@@ -525,7 +526,7 @@ class _DayCell extends StatelessWidget {
                   top: 3,
                   right: 3,
                   child: Icon(
-                    Icons.swap_horiz_rounded,
+                    LucideIcons.arrowLeftRight,
                     size: 10,
                     color: p.indigo,
                   ),
@@ -580,7 +581,7 @@ class _WeekAgendaCard extends StatelessWidget {
             children: <Widget>[
               IconButton(
                 onPressed: onPrevWeek,
-                icon: const Icon(Icons.chevron_left_rounded),
+                icon: const Icon(LucideIcons.chevronLeft),
               ),
               Expanded(
                 child: Text(
@@ -591,7 +592,7 @@ class _WeekAgendaCard extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onNextWeek,
-                icon: const Icon(Icons.chevron_right_rounded),
+                icon: const Icon(LucideIcons.chevronRight),
               ),
             ],
           ),
@@ -691,12 +692,12 @@ class _WeekAgendaCard extends StatelessWidget {
                     ),
                     if (d.hasOverride)
                       Icon(
-                        Icons.swap_horiz_rounded,
+                        LucideIcons.arrowLeftRight,
                         size: 16,
                         color: p.indigo,
                       ),
                     Icon(
-                      Icons.chevron_right_rounded,
+                      LucideIcons.chevronRight,
                       color: p.inkMuted,
                       size: 18,
                     ),

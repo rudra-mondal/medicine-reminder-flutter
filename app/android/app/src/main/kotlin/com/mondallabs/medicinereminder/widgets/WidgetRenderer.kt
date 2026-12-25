@@ -79,12 +79,12 @@ object WidgetRenderer {
 
     private fun badgeStyle(snap: JSONObject?, status: String): Triple<Int, String, String> = when (status) {
         "allTaken" -> Triple(R.drawable.widget_bg_emerald, s(snap, "badgeDone", "DONE"), "#07724E")
-        "restDay" -> Triple(R.drawable.widget_bg_slate, s(snap, "badgeRest", "REST"), "#4B6360")
-        "paused" -> Triple(R.drawable.widget_bg_slate, s(snap, "badgePause", "PAUSE"), "#4B6360")
+        "restDay" -> Triple(R.drawable.widget_bg_slate, s(snap, "badgeRest", "REST"), "#52657A")
+        "paused" -> Triple(R.drawable.widget_bg_slate, s(snap, "badgePause", "PAUSE"), "#52657A")
         "overdue", "missed" -> Triple(R.drawable.widget_bg_amber, s(snap, "badgeDue", "DUE!"), "#9A5B02")
         "partial", "takeToday", "upcomingTake" ->
             Triple(R.drawable.widget_bg_teal, s(snap, "badgeTake", "TAKE"), "#0F213B")
-        "skipped" -> Triple(R.drawable.widget_bg_slate, s(snap, "badgeSkip", "SKIP"), "#4B6360")
+        "skipped" -> Triple(R.drawable.widget_bg_slate, s(snap, "badgeSkip", "SKIP"), "#52657A")
         else -> Triple(R.drawable.widget_bg_card, s(snap, "badgeOpen", "OPEN"), "#1F3F6B")
     }
 
@@ -141,11 +141,11 @@ object WidgetRenderer {
         val (bgRes, headline, headlineColor) = when {
             staleDay -> Triple(R.drawable.widget_bg_card, s(snap, "newDay", "NEW DAY"), "#1F3F6B")
             status == "allTaken" -> Triple(R.drawable.widget_bg_emerald, s(snap, "allDone", "ALL DONE ✓"), "#07724E")
-            status == "restDay" -> Triple(R.drawable.widget_bg_slate, s(snap, "restDay", "REST DAY"), "#4B6360")
-            status == "paused" -> Triple(R.drawable.widget_bg_slate, s(snap, "paused", "PAUSED"), "#4B6360")
+            status == "restDay" -> Triple(R.drawable.widget_bg_slate, s(snap, "restDay", "REST DAY"), "#52657A")
+            status == "paused" -> Triple(R.drawable.widget_bg_slate, s(snap, "paused", "PAUSED"), "#52657A")
             status == "overdue" || status == "missed" ->
                 Triple(R.drawable.widget_bg_amber, s(snap, "doseDue", "DOSE DUE"), "#9A5B02")
-            status == "skipped" -> Triple(R.drawable.widget_bg_slate, s(snap, "skipped", "SKIPPED"), "#4B6360")
+            status == "skipped" -> Triple(R.drawable.widget_bg_slate, s(snap, "skipped", "SKIPPED"), "#52657A")
             status == "takeToday" || status == "partial" ->
                 Triple(R.drawable.widget_bg_teal, s(snap, "takeToday", "TAKE TODAY"), "#0F213B")
             else -> Triple(R.drawable.widget_bg_card, s(snap, "setUp", "SET UP"), "#1F3F6B")
@@ -154,7 +154,7 @@ object WidgetRenderer {
         for (id in ids) {
             val rv = RemoteViews(context.packageName, R.layout.widget_today_status)
             rv.setInt(R.id.ts_root, "setBackgroundResource", bgRes)
-            rv.setTextViewText(R.id.ts_date, dateLabel.uppercase(Locale.US))
+            rv.setTextViewText(R.id.ts_date, dateLabel)
             rv.setTextViewText(R.id.ts_headline, headline)
             rv.setTextColor(R.id.ts_headline, Color.parseColor(headlineColor))
             rv.setOnClickPendingIntent(R.id.ts_root, openAppIntent(context, 4200 + id, "today"))
@@ -176,7 +176,7 @@ object WidgetRenderer {
                 rv.setTextViewText(R.id.ts_med_meta, meta)
 
                 rv.setViewVisibility(R.id.ts_btn_taken, View.VISIBLE)
-                rv.setTextViewText(R.id.ts_btn_taken, s(snap, "markTaken", "MARK TAKEN  ✓"))
+                rv.setTextViewText(R.id.ts_btn_taken_label, s(snap, "markTaken", "MARK TAKEN"))
                 rv.setOnClickPendingIntent(
                     R.id.ts_btn_taken,
                     markTakenIntent(context, 4300 + id, nextDose),
@@ -213,11 +213,15 @@ object WidgetRenderer {
         val rowIds = intArrayOf(R.id.tt_row_1, R.id.tt_row_2, R.id.tt_row_3, R.id.tt_row_4)
         val checkIds = intArrayOf(R.id.tt_check_1, R.id.tt_check_2, R.id.tt_check_3, R.id.tt_check_4)
         val nameIds = intArrayOf(R.id.tt_name_1, R.id.tt_name_2, R.id.tt_name_3, R.id.tt_name_4)
+        val metaIds = intArrayOf(R.id.tt_meta_1, R.id.tt_meta_2, R.id.tt_meta_3, R.id.tt_meta_4)
         val timeIds = intArrayOf(R.id.tt_time_1, R.id.tt_time_2, R.id.tt_time_3, R.id.tt_time_4)
 
         val dateLabel = snap?.optString("todayDisplay", "Today") ?: "Today"
         val status = if (staleDay) "empty" else (snap?.optString("todayStatus", "empty") ?: "empty")
         val doses = if (staleDay) null else snap?.optJSONArray("todayDoses")
+        val total = snap?.optInt("todayTotal", 0) ?: 0
+        val taken = snap?.optInt("todayTaken", 0) ?: 0
+        val pending = snap?.optInt("todayPending", 0) ?: 0
 
         val headerBadge = when {
             staleDay -> s(snap, "newDay", "NEW DAY")
@@ -248,6 +252,7 @@ object WidgetRenderer {
                     },
                 )
                 for (r in 0..3) rv.setViewVisibility(rowIds[r], View.GONE)
+                rv.setViewVisibility(R.id.tt_footer, View.GONE)
             } else {
                 rv.setViewVisibility(R.id.tt_empty_msg, View.GONE)
                 for (r in 0..3) {
@@ -259,29 +264,36 @@ object WidgetRenderer {
                     rv.setViewVisibility(rowIds[r], View.VISIBLE)
                     val isTaken = d.optBoolean("isTaken", false)
                     val isSkipped = d.optBoolean("isSkipped", false)
+                    val reminderOn = d.optBoolean("reminderEnabled", true)
+                    val belaLabel = d.optString("belaLabel", "")
+                    val dosage = d.optString("dosageLabel", "")
+                    val meal = d.optString("mealLabel", "")
+                    val metaParts = buildList {
+                        if (reminderOn && belaLabel.isNotBlank()) add(belaLabel)
+                        if (dosage.isNotBlank()) add(dosage)
+                        if (meal.isNotBlank()) add(meal)
+                    }
+                    val metaText = metaParts.joinToString(" • ")
+
                     rv.setTextViewText(nameIds[r], d.optString("medicineName", "Medicine"))
+                    rv.setTextViewText(metaIds[r], metaText)
+                    rv.setViewVisibility(metaIds[r], if (metaText.isNotBlank()) View.VISIBLE else View.GONE)
                     rv.setTextViewText(timeIds[r], d.optString("timeLabel", ""))
-                    rv.setTextViewText(
+                    rv.setImageViewResource(
                         checkIds[r],
                         when {
-                            isTaken -> "✓"
-                            isSkipped -> "↷"
-                            else -> "○"
+                            isTaken -> R.drawable.widget_check_done
+                            isSkipped -> R.drawable.widget_check_skipped
+                            else -> R.drawable.widget_check_pending
                         },
                     )
                     rv.setTextColor(
-                        checkIds[r],
-                        Color.parseColor(
-                            when {
-                                isTaken -> "#0E9F6E"
-                                isSkipped -> "#5A6B73"
-                                else -> "#1F3F6B"
-                            },
-                        ),
+                        nameIds[r],
+                        Color.parseColor(if (isTaken) "#64748B" else "#0F213B"),
                     )
                     rv.setTextColor(
-                        nameIds[r],
-                        Color.parseColor(if (isTaken) "#748A87" else "#102320"),
+                        metaIds[r],
+                        Color.parseColor(if (isTaken) "#94A3B8" else "#52657A"),
                     )
                     if (!isTaken && !isSkipped) {
                         rv.setOnClickPendingIntent(
@@ -295,6 +307,15 @@ object WidgetRenderer {
                         )
                     }
                 }
+                val footerText = when {
+                    count > 4 -> s(snap, "moreDosesFmt", "+{n} more in app")
+                        .replace("{n}", (count - 4).toString())
+                    status == "allTaken" -> "${s(snap, "allDoneSubtitle", "All doses completed")} ($taken/$total)"
+                    pending > 0 -> "$taken/$total • ${s(snap, "tapToMarkHint", "Tap a dose to mark taken")}"
+                    else -> ""
+                }
+                rv.setViewVisibility(R.id.tt_footer, if (footerText.isNotBlank()) View.VISIBLE else View.GONE)
+                rv.setTextViewText(R.id.tt_footer, footerText)
             }
             mgr.updateAppWidget(id, rv)
         }
@@ -321,9 +342,30 @@ object WidgetRenderer {
             R.id.ws_num_0, R.id.ws_num_1, R.id.ws_num_2, R.id.ws_num_3,
             R.id.ws_num_4, R.id.ws_num_5, R.id.ws_num_6,
         )
-        val dotIds = intArrayOf(
-            R.id.ws_dot_0, R.id.ws_dot_1, R.id.ws_dot_2, R.id.ws_dot_3,
-            R.id.ws_dot_4, R.id.ws_dot_5, R.id.ws_dot_6,
+        val chkIds = intArrayOf(
+            R.id.ws_chk_0, R.id.ws_chk_1, R.id.ws_chk_2, R.id.ws_chk_3,
+            R.id.ws_chk_4, R.id.ws_chk_5, R.id.ws_chk_6,
+        )
+        val ovrIds = intArrayOf(
+            R.id.ws_ovr_0, R.id.ws_ovr_1, R.id.ws_ovr_2, R.id.ws_ovr_3,
+            R.id.ws_ovr_4, R.id.ws_ovr_5, R.id.ws_ovr_6,
+        )
+        val moreIds = intArrayOf(
+            R.id.ws_more_0, R.id.ws_more_1, R.id.ws_more_2, R.id.ws_more_3,
+            R.id.ws_more_4, R.id.ws_more_5, R.id.ws_more_6,
+        )
+        val emptyIds = intArrayOf(
+            R.id.ws_empty_0, R.id.ws_empty_1, R.id.ws_empty_2, R.id.ws_empty_3,
+            R.id.ws_empty_4, R.id.ws_empty_5, R.id.ws_empty_6,
+        )
+        val dotMatrix = arrayOf(
+            intArrayOf(R.id.ws_d0_0, R.id.ws_d0_1, R.id.ws_d0_2, R.id.ws_d0_3),
+            intArrayOf(R.id.ws_d1_0, R.id.ws_d1_1, R.id.ws_d1_2, R.id.ws_d1_3),
+            intArrayOf(R.id.ws_d2_0, R.id.ws_d2_1, R.id.ws_d2_2, R.id.ws_d2_3),
+            intArrayOf(R.id.ws_d3_0, R.id.ws_d3_1, R.id.ws_d3_2, R.id.ws_d3_3),
+            intArrayOf(R.id.ws_d4_0, R.id.ws_d4_1, R.id.ws_d4_2, R.id.ws_d4_3),
+            intArrayOf(R.id.ws_d5_0, R.id.ws_d5_1, R.id.ws_d5_2, R.id.ws_d5_3),
+            intArrayOf(R.id.ws_d6_0, R.id.ws_d6_1, R.id.ws_d6_2, R.id.ws_d6_3),
         )
 
         val strip = snap?.optJSONArray("weekStrip")
@@ -338,33 +380,77 @@ object WidgetRenderer {
 
             for (i in 0..6) {
                 val cell = strip?.optJSONObject(i)
+                val rowDots = dotMatrix[i]
                 if (cell == null) {
                     rv.setTextViewText(lblIds[i], "-")
                     rv.setTextViewText(numIds[i], "")
-                    rv.setTextViewText(dotIds[i], "·")
+                    rv.setViewVisibility(chkIds[i], View.GONE)
+                    rv.setViewVisibility(ovrIds[i], View.GONE)
+                    for (k in 0..3) rv.setViewVisibility(rowDots[k], View.GONE)
+                    rv.setViewVisibility(moreIds[i], View.GONE)
+                    rv.setViewVisibility(emptyIds[i], View.VISIBLE)
+                    rv.setImageViewResource(emptyIds[i], R.drawable.widget_dot_rest)
+                    rv.setInt(boxIds[i], "setBackgroundResource", R.drawable.widget_day_normal)
                     continue
                 }
                 val isToday = !staleDay && cell.optBoolean("isToday", false)
                 val status = cell.optString("status", "restDay")
-                val dayLabel = cell.optString("dayLabel", cell.optString("dayLabel3", "").take(2))
+                val hasOverride = cell.optBoolean("hasOverride", false)
+                val dayLabel = cell.optString("dayLabel", cell.optString("dayLabel3", ""))
                 rv.setTextViewText(lblIds[i], dayLabel)
                 rv.setTextViewText(numIds[i], cell.optInt("dayNumber", 0).toString())
 
-                val (symbol, colorHex) = when (status) {
-                    "allTaken" -> Pair("✓", "#0E9F6E")
-                    "missed" -> Pair("•", "#C81E1E")
-                    "overdue", "partial" -> Pair("•", "#C27803")
-                    "takeToday", "upcomingTake" -> Pair("●", "#1F3F6B")
-                    "skipped" -> Pair("↷", "#5A6B73")
-                    else -> Pair("—", "#9AAAB0")
+                // Exact parity with in-app Calendar _DayCell status backgrounds.
+                val boxBg = when (status) {
+                    "allTaken" -> if (isToday) R.drawable.widget_day_today_emerald else R.drawable.widget_day_emerald
+                    "missed" -> if (isToday) R.drawable.widget_day_today_red else R.drawable.widget_day_red
+                    "overdue", "partial" -> if (isToday) R.drawable.widget_day_today_amber else R.drawable.widget_day_amber
+                    "takeToday", "upcomingTake" -> if (isToday) R.drawable.widget_day_today_navy else R.drawable.widget_day_navy
+                    else -> if (isToday) R.drawable.widget_day_today else R.drawable.widget_day_normal
                 }
-                rv.setTextViewText(dotIds[i], symbol)
-                rv.setTextColor(dotIds[i], Color.parseColor(colorHex))
-                rv.setInt(
-                    boxIds[i],
-                    "setBackgroundResource",
-                    if (isToday) R.drawable.widget_day_today else R.drawable.widget_day_normal,
+                rv.setInt(boxIds[i], "setBackgroundResource", boxBg)
+                rv.setTextColor(
+                    numIds[i],
+                    Color.parseColor(if (isToday) "#0F213B" else "#1E293B"),
                 )
+
+                // Corner markers matching in-app Calendar (✓ top-left when allTaken, ⇄ top-right when moved).
+                rv.setViewVisibility(chkIds[i], if (status == "allTaken") View.VISIBLE else View.GONE)
+                rv.setViewVisibility(ovrIds[i], if (hasOverride) View.VISIBLE else View.GONE)
+
+                // Per-medicine colored dots (deduplicated, up to 4 dots or 3 + "+N").
+                val dotColors = cell.optJSONArray("dotColors")
+                val dotCount = dotColors?.length() ?: 0
+                if (dotCount > 0) {
+                    val showOverflow = dotCount > 4
+                    val visibleCount = if (showOverflow) 3 else dotCount
+                    val overflow = dotCount - visibleCount
+                    rv.setViewVisibility(emptyIds[i], View.GONE)
+                    for (k in 0..3) {
+                        if (k < visibleCount) {
+                            val colorInt = dotColors!!.optLong(k, 0xFF1F3F6BL).toInt()
+                            rv.setViewVisibility(rowDots[k], View.VISIBLE)
+                            rv.setImageViewResource(rowDots[k], R.drawable.widget_med_dot)
+                            rv.setInt(rowDots[k], "setColorFilter", colorInt)
+                        } else {
+                            rv.setViewVisibility(rowDots[k], View.GONE)
+                        }
+                    }
+                    if (overflow > 0) {
+                        rv.setViewVisibility(moreIds[i], View.VISIBLE)
+                        rv.setTextViewText(moreIds[i], "+$overflow")
+                    } else {
+                        rv.setViewVisibility(moreIds[i], View.GONE)
+                    }
+                } else {
+                    for (k in 0..3) rv.setViewVisibility(rowDots[k], View.GONE)
+                    rv.setViewVisibility(moreIds[i], View.GONE)
+                    rv.setViewVisibility(emptyIds[i], View.VISIBLE)
+                    rv.setImageViewResource(
+                        emptyIds[i],
+                        if (status == "paused") R.drawable.widget_dot_paused else R.drawable.widget_dot_rest,
+                    )
+                }
             }
             mgr.updateAppWidget(id, rv)
         }

@@ -60,6 +60,13 @@ abstract final class WidgetSnapshotBuilder {
       'todayDoses':
           todaySummary.doses.take(8).map((d) => _encodeDose(d, l10n)).toList(),
       'weekStrip': weekDays.map((d) {
+        final seenMedIds = <String>{};
+        final dotColors = <int>[];
+        for (final dose in d.doses) {
+          if (seenMedIds.add(dose.medicine.id)) {
+            dotColors.add(dose.medicine.colorHex);
+          }
+        }
         return <String, Object?>{
           'dateIso': d.date.iso,
           'dayLabel': l10n.weekdayCompact2(d.date.weekday),
@@ -70,6 +77,7 @@ abstract final class WidgetSnapshotBuilder {
           'total': d.totalCount,
           'taken': d.takenCount,
           'hasOverride': d.hasOverride,
+          'dotColors': dotColors,
         };
       }).toList(),
     };
@@ -114,6 +122,7 @@ abstract final class WidgetSnapshotBuilder {
           d.medicine.dosageLabel.isNotEmpty ? d.medicine.dosageLabel : unitText,
       'mealLabel': mealOrInstr,
       'bela': d.effectiveBela.name,
+      'belaLabel': l10n.belaLabel(d.effectiveBela),
       'reminderEnabled': d.reminderEnabled,
       'colorHex': d.medicine.colorHex,
       'dateIso': d.date.iso,

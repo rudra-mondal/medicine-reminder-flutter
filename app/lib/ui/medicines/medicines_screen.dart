@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../domain/models/medicine.dart';
 import '../../state/app_controller.dart';
@@ -39,7 +40,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
         onPressed: widget.onAddMedicine,
         backgroundColor: p.teal,
         foregroundColor: Colors.white,
-        icon: const Icon(Icons.add_rounded),
+        icon: const Icon(LucideIcons.plus),
         label: Text(l10n.addBtn),
       ),
       body: SafeArea(
@@ -93,7 +94,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                       const SizedBox(height: 16),
                       FilledButton.icon(
                         onPressed: widget.onAddTemplate,
-                        icon: const Icon(Icons.auto_awesome_rounded),
+                        icon: const Icon(LucideIcons.sparkles),
                         label: Text(l10n.addEveryOtherDay),
                       ),
                     ],
@@ -289,7 +290,7 @@ class _MedicineListCard extends StatelessWidget {
                       );
                       if (ok) await controller.hardDeleteMedicine(medicine.id);
                     },
-                    icon: const Icon(Icons.delete_forever_rounded, size: 18),
+                    icon: const Icon(LucideIcons.trash2, size: 18),
                     label: Text(l10n.delete),
                     style: TextButton.styleFrom(foregroundColor: p.red),
                   ),
@@ -297,7 +298,7 @@ class _MedicineListCard extends StatelessWidget {
                   FilledButton.icon(
                     onPressed: () => controller.restoreMedicine(medicine.id),
                     style: FilledButton.styleFrom(minimumSize: const Size(0, 42)),
-                    icon: const Icon(Icons.restore_rounded, size: 18),
+                    icon: const Icon(LucideIcons.archiveRestore, size: 18),
                     label: Text(l10n.restore),
                   ),
                 ],
@@ -329,7 +330,7 @@ class _MedicineListCard extends StatelessWidget {
                         minimumSize: const Size(0, 40),
                         padding: const EdgeInsets.symmetric(horizontal: 14),
                       ),
-                      icon: const Icon(Icons.archive_outlined, size: 18),
+                      icon: const Icon(LucideIcons.archive, size: 18),
                       label: Text(l10n.archiveAction),
                     )
                   else
@@ -341,8 +342,8 @@ class _MedicineListCard extends StatelessWidget {
                       ),
                       icon: Icon(
                         medicine.isPaused
-                            ? Icons.play_arrow_rounded
-                            : Icons.pause_rounded,
+                            ? LucideIcons.play
+                            : LucideIcons.pause,
                         size: 18,
                       ),
                       label: Text(medicine.isPaused ? l10n.resume : l10n.pause),
@@ -356,7 +357,7 @@ class _MedicineListCard extends StatelessWidget {
                         minimumSize: const Size(0, 40),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
-                      icon: const Icon(Icons.add_box_outlined, size: 17),
+                      icon: const Icon(LucideIcons.packagePlus, size: 17),
                       label: Text('${l10n.restockAction} +30'),
                     ),
                   HoldToEditButton(

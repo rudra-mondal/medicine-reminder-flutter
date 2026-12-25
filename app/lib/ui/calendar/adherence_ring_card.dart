@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../domain/models/calendar_models.dart';
 import '../../l10n/app_strings.dart';
@@ -54,7 +55,7 @@ class AdherenceRingCard extends StatelessWidget {
               ),
               TextButton.icon(
                 onPressed: onExportReport,
-                icon: const Icon(Icons.description_outlined, size: 18),
+                icon: const Icon(LucideIcons.fileText, size: 17),
                 label: Text(l10n.reportBtn),
               ),
             ],
@@ -136,7 +137,7 @@ class AdherenceRingCard extends StatelessWidget {
             children: <Widget>[
               Expanded(
                 child: _StreakChip(
-                  icon: Icons.local_fire_department_rounded,
+                  icon: LucideIcons.flame,
                   iconColor: p.amber,
                   label: l10n.currentStreak,
                   value: l10n.daysCount(summary.currentStreak),
@@ -145,7 +146,7 @@ class AdherenceRingCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: _StreakChip(
-                  icon: Icons.emoji_events_rounded,
+                  icon: LucideIcons.trophy,
                   iconColor: p.emerald,
                   label: l10n.bestStreak,
                   value: l10n.daysCount(summary.bestStreak),

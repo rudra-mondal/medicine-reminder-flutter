@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_controller.dart';
@@ -274,7 +275,7 @@ class PhoneSetupChecklistScreen extends StatelessWidget {
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: () => controller.nativeBridge.sendTestNotification(),
-                icon: const Icon(Icons.notifications_active_rounded),
+                icon: const Icon(LucideIcons.bellRing),
                 label: Text(
                   bn ? 'টেস্ট নোটিফিকেশন পাঠান' : 'Send Test Notification',
                 ),
@@ -282,7 +283,7 @@ class PhoneSetupChecklistScreen extends StatelessWidget {
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: () => controller.nativeBridge.previewFullScreenAlarm(),
-                icon: const Icon(Icons.alarm_rounded),
+                icon: const Icon(LucideIcons.alarmClock),
                 label: Text(
                   bn ? 'ফুল-স্ক্রিন অ্যালার্ম দেখুন' : 'Preview Full-Screen Alarm',
                 ),
@@ -354,7 +355,7 @@ class _CheckStepCard extends StatelessWidget {
           Row(
             children: <Widget>[
               Icon(
-                statusOk ? Icons.check_circle_rounded : Icons.warning_rounded,
+                statusOk ? LucideIcons.circleCheck : LucideIcons.triangleAlert,
                 color: statusOk ? p.emerald : p.amber,
                 size: 22,
               ),

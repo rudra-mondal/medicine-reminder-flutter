@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../domain/models/dose_log.dart';
 import '../../domain/models/dose_slot.dart';
@@ -103,7 +104,7 @@ class TodayScreen extends StatelessWidget {
                     minimumSize: const Size(44, 44),
                   ),
                   icon: Icon(
-                    isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                    isDark ? LucideIcons.sun : LucideIcons.moon,
                     size: 22,
                   ),
                   tooltip: isDark ? l10n.switchToLight : l10n.switchToDark,
@@ -258,7 +259,7 @@ class _HeroStatusBanner extends StatelessWidget {
           p.emeraldSoft,
           p.emerald.withValues(alpha: 0.35),
           p.emeraldDark,
-          Icons.check_circle_rounded,
+          LucideIcons.circleCheck,
           l10n.heroAllDoneTitle,
           l10n.heroAllDoneSubtitle,
         ),
@@ -266,7 +267,7 @@ class _HeroStatusBanner extends StatelessWidget {
           p.slateSoft,
           p.borderStrong,
           p.slate,
-          Icons.spa_rounded,
+          LucideIcons.leaf,
           l10n.heroRestTitle,
           l10n.heroRestSubtitle,
         ),
@@ -274,7 +275,7 @@ class _HeroStatusBanner extends StatelessWidget {
           p.slateSoft,
           p.borderStrong,
           p.slate,
-          Icons.pause_circle_rounded,
+          LucideIcons.circlePause,
           l10n.heroPausedTitle,
           l10n.heroPausedSubtitle,
         ),
@@ -282,7 +283,7 @@ class _HeroStatusBanner extends StatelessWidget {
           p.amberSoft,
           p.amber.withValues(alpha: 0.4),
           p.amber,
-          Icons.notifications_active_rounded,
+          LucideIcons.bellRing,
           l10n.heroOverdueTitle,
           l10n.pendingWaiting(summary.pendingCount),
         ),
@@ -290,7 +291,7 @@ class _HeroStatusBanner extends StatelessWidget {
           p.slateSoft,
           p.borderStrong,
           p.slate,
-          Icons.skip_next_rounded,
+          LucideIcons.skipForward,
           l10n.heroSkippedTitle,
           l10n.heroAllSkippedSubtitle,
         ),
@@ -298,7 +299,7 @@ class _HeroStatusBanner extends StatelessWidget {
           p.tealSoft,
           p.teal.withValues(alpha: 0.28),
           p.tealDark,
-          Icons.medication_rounded,
+          LucideIcons.pill,
           l10n.heroEmptyTitle,
           l10n.heroEmptySubtitle,
         ),
@@ -306,7 +307,7 @@ class _HeroStatusBanner extends StatelessWidget {
           p.tealSoft,
           p.teal.withValues(alpha: 0.35),
           p.tealDark,
-          Icons.medication_rounded,
+          LucideIcons.pill,
           l10n.heroTakeTodayTitle,
           l10n.remainingDoses(summary.pendingCount, summary.totalCount),
         ),
@@ -394,7 +395,7 @@ class _TomorrowCard extends StatelessWidget {
         child: Row(
           children: <Widget>[
             Icon(
-              isRest ? Icons.bedtime_outlined : Icons.event_available_rounded,
+              isRest ? LucideIcons.moonStar : LucideIcons.calendarCheck,
               color: isRest ? p.slate : p.tealDark,
               size: 20,
             ),
@@ -407,7 +408,7 @@ class _TomorrowCard extends StatelessWidget {
                     ),
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: p.inkMuted),
+            Icon(LucideIcons.chevronRight, color: p.inkMuted),
           ],
         ),
       ),
@@ -445,13 +446,13 @@ class _EmptyStarterCard extends StatelessWidget {
           const SizedBox(height: 18),
           FilledButton.icon(
             onPressed: onStartTemplate,
-            icon: const Icon(Icons.auto_awesome_rounded),
+            icon: const Icon(LucideIcons.sparkles),
             label: Text(l10n.addEveryOtherDay),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: onAddMedicine,
-            icon: const Icon(Icons.add_rounded),
+            icon: const Icon(LucideIcons.plus),
             label: Text(l10n.createCustomSchedule),
           ),
         ],
@@ -529,10 +530,10 @@ class _WeekPreviewStrip extends StatelessWidget {
                           const SizedBox(height: 4),
                           Icon(
                             d.status == DayStatus.allTaken
-                                ? Icons.check_circle_rounded
+                                ? LucideIcons.circleCheck
                                 : (d.totalCount > 0
-                                    ? Icons.circle
-                                    : Icons.remove_rounded),
+                                    ? LucideIcons.circle
+                                    : LucideIcons.minus),
                             size: 12,
                             color: d.status == DayStatus.allTaken
                                 ? p.emerald

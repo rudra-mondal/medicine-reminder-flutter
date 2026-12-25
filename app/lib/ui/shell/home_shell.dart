@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/seed/medicine_templates.dart';
 import '../../state/app_controller.dart';
@@ -134,23 +135,23 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               },
               destinations: <NavigationDestination>[
                 NavigationDestination(
-                  icon: const Icon(Icons.today_outlined),
-                  selectedIcon: const Icon(Icons.today_rounded),
+                  icon: const Icon(LucideIcons.calendarCheck, size: 21),
+                  selectedIcon: const Icon(LucideIcons.calendarCheck, size: 22),
                   label: l10n.navToday,
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.calendar_month_outlined),
-                  selectedIcon: const Icon(Icons.calendar_month_rounded),
+                  icon: const Icon(LucideIcons.calendar, size: 21),
+                  selectedIcon: const Icon(LucideIcons.calendarDays, size: 22),
                   label: l10n.navCalendar,
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.medication_outlined),
-                  selectedIcon: const Icon(Icons.medication_rounded),
+                  icon: const Icon(LucideIcons.pill, size: 21),
+                  selectedIcon: const Icon(LucideIcons.pill, size: 22),
                   label: l10n.navMedicines,
                 ),
                 NavigationDestination(
-                  icon: const Icon(Icons.settings_outlined),
-                  selectedIcon: const Icon(Icons.settings_rounded),
+                  icon: const Icon(LucideIcons.settings, size: 21),
+                  selectedIcon: const Icon(LucideIcons.settings, size: 22),
                   label: l10n.navSettings,
                 ),
               ],

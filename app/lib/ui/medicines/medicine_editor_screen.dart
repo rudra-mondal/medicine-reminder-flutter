@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/ids/id_generator.dart';
 import '../../core/security/input_validator.dart';
 import '../../core/theme/app_colors.dart';
@@ -474,7 +475,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
           if (!widget.isNew)
             IconButton(
               onPressed: _archiveMedicine,
-              icon: Icon(Icons.archive_outlined, color: p.red),
+              icon: Icon(LucideIcons.archive, color: p.red),
               tooltip: l10n.archiveAction,
             ),
         ],
@@ -553,7 +554,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                     minimumSize: const Size(0, 52),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                   ),
-                  icon: const Icon(Icons.arrow_back_rounded, size: 19),
+                  icon: const Icon(LucideIcons.arrowLeft, size: 19),
                   label: Text(bn ? 'পিছনে' : 'Back'),
                 ),
                 const SizedBox(width: 10),
@@ -568,8 +569,8 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   ),
                   icon: Icon(
                     _step < _totalSteps - 1
-                        ? Icons.arrow_forward_rounded
-                        : Icons.check_rounded,
+                        ? LucideIcons.arrowRight
+                        : LucideIcons.check,
                   ),
                   label: Text(
                     _saving
@@ -673,7 +674,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
-                            Icons.camera_alt_rounded,
+                            LucideIcons.camera,
                             size: 13,
                             color: Colors.white,
                           ),
@@ -700,7 +701,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   onPressed: () => setState(() => _photoRelPath = null),
-                  icon: const Icon(Icons.close_rounded, size: 16),
+                  icon: const Icon(LucideIcons.x, size: 16),
                   label: Text(bn ? 'ছবি সরান' : 'Remove photo'),
                 ),
               ),
@@ -833,7 +834,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                               onPressed: _intervalDays > 2
                                   ? () => setState(() => _intervalDays--)
                                   : null,
-                              icon: const Icon(Icons.remove_rounded),
+                              icon: const Icon(LucideIcons.minus),
                             ),
                             Padding(
                               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -846,7 +847,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                               onPressed: _intervalDays < 365
                                   ? () => setState(() => _intervalDays++)
                                   : null,
-                              icon: const Icon(Icons.add_rounded),
+                              icon: const Icon(LucideIcons.plus),
                             ),
                           ],
                         ),
@@ -975,7 +976,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                         _showCustomAnchor = true;
                         _anchorDate = _startDate;
                       }),
-                      icon: const Icon(Icons.tune_rounded, size: 17),
+                      icon: const Icon(LucideIcons.slidersHorizontal, size: 17),
                       label: Text(
                         bn
                             ? 'আগেই শুরু হয়ে থাকলে পরের খাওয়ার দিন দিন'
@@ -1015,7 +1016,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                                   _anchorDate = DateKey.fromDateTime(picked));
                             }
                           },
-                          icon: const Icon(Icons.event_rounded),
+                          icon: const Icon(LucideIcons.calendar),
                           label: Text(
                             bn
                                 ? 'পরের খাওয়ার দিন: ${l10n.shortDateWithDay(_anchorDate)}'
@@ -1063,7 +1064,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   });
                 }
               },
-              icon: const Icon(Icons.play_arrow_rounded, size: 19),
+              icon: const Icon(LucideIcons.play, size: 19),
               label: Text(
                 bn
                     ? 'শুরুর তারিখ: ${l10n.shortDateWithDay(_startDate)}'
@@ -1145,7 +1146,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                       setState(() => _endDate = DateKey.fromDateTime(picked));
                     }
                   },
-                  icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                  icon: const Icon(LucideIcons.circleStop, size: 18),
                   label: Text(
                     _endDate == null
                         ? (bn ? 'শেষের তারিখ বেছে নিন' : 'Pick end date')
@@ -1202,6 +1203,85 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
             if (_useTaperPhases) ..._buildTaperPhaseCards(p, bn),
           ],
         ),
+        const SizedBox(height: 12),
+        // Live 14-day schedule preview directly alongside recurrence & duration controls.
+        _build14DayPreviewCard(p, bn, l10n, today, previewMed, qtyProj),
+      ],
+    );
+  }
+
+  Widget _build14DayPreviewCard(
+    AppPalette p,
+    bool bn,
+    dynamic l10n,
+    DateKey today,
+    Medicine previewMed,
+    QuantityCourseProjection? qtyProj,
+  ) {
+    final previewDays = List<DateKey>.generate(14, (i) => today.addDays(i));
+    return _Card(
+      children: <Widget>[
+        Text(
+          bn
+              ? 'আগামী 14 দিনের তালিকা (✓ = খাবেন, — = বিরতি)'
+              : '14-Day Preview (✓ = TAKE, — = REST)',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 66,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: previewDays.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 6),
+            itemBuilder: (_, i) {
+              final d = previewDays[i];
+              final take = qtyProj != null
+                  ? previewMed.effectiveSlots
+                      .any((s) => qtyProj.unitsFor(d, s.time) != null)
+                  : ScheduleEngine.matchesBaseRecurrence(previewMed, d);
+              return Container(
+                width: 48,
+                decoration: BoxDecoration(
+                  color: take ? p.tealSoft : p.slateSoft,
+                  borderRadius: BorderRadius.circular(12),
+                  border:
+                      d == today ? Border.all(color: p.teal, width: 1.5) : null,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    Text(
+                      l10n.weekdayCompact2(d.weekday) as String,
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: p.inkMuted,
+                      ),
+                    ),
+                    Text(
+                      '${d.day}',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: p.ink,
+                      ),
+                    ),
+                    Text(
+                      take ? '✓' : '—',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: take ? p.emeraldDark : p.slate,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
       ],
     );
   }
@@ -1232,7 +1312,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   if (_phases.length > 1)
                     IconButton(
                       onPressed: () => setState(() => _phases.removeAt(i)),
-                      icon: Icon(Icons.delete_outline, color: p.red, size: 20),
+                      icon: Icon(LucideIcons.trash2, color: p.red, size: 20),
                     ),
                 ],
               ),
@@ -1300,7 +1380,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
             ),
           );
         }),
-        icon: const Icon(Icons.add_rounded),
+        icon: const Icon(LucideIcons.plus),
         label: Text(bn ? 'পরের ধাপ যোগ করুন' : 'Add next step'),
       ),
     ];
@@ -1325,10 +1405,10 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
             bela: b,
             label: l10n.belaLabel(b),
             icon: switch (b) {
-              Bela.morning => Icons.wb_sunny_rounded,
-              Bela.noon => Icons.light_mode_rounded,
-              Bela.night => Icons.nightlight_round,
-              Bela.custom => Icons.schedule_rounded,
+              Bela.morning => LucideIcons.sunrise,
+              Bela.noon => LucideIcons.sun,
+              Bela.night => LucideIcons.moon,
+              Bela.custom => LucideIcons.alarmClock,
             },
             selected: _selectedBela[b] == true,
             units: _belaUnits[b] ?? 1.0,
@@ -1550,18 +1630,6 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
   Widget _buildStep5AlarmsAndReview(AppPalette p, bool bn) {
     final l10n = widget.controller.l10n;
     final belas = _activeBelas.isEmpty ? <Bela>[Bela.morning] : _activeBelas;
-    final previewMed = _buildPreviewMedicine();
-    final today = widget.controller.today;
-    final previewDays = List<DateKey>.generate(14, (i) => today.addDays(i));
-    final qtyProj = previewMed.isQuantityCourse
-        ? ScheduleEngine.projectQuantityCourse(
-            medicine: previewMed,
-            overrides: widget.isNew ? const [] : widget.controller.overrides,
-            latestLogByKey: widget.isNew
-                ? const {}
-                : ScheduleEngine.indexLatestLogs(widget.controller.logs),
-          )
-        : null;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1611,7 +1679,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                               TimeOfDayKey(picked.hour, picked.minute));
                         }
                       },
-                      icon: const Icon(Icons.schedule_rounded, size: 17),
+                      icon: const Icon(LucideIcons.alarmClock, size: 17),
                       label: Text(
                         (_belaAlarmTime[b] ?? b.defaultAlarmTime).format12h(),
                       ),
@@ -1702,8 +1770,8 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   ),
                   Icon(
                     _showMoreOptions
-                        ? Icons.expand_less_rounded
-                        : Icons.expand_more_rounded,
+                        ? LucideIcons.chevronUp
+                        : LucideIcons.chevronDown,
                   ),
                 ],
               ),
@@ -1774,72 +1842,6 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
             ],
           ],
         ),
-        const SizedBox(height: 12),
-        // Compact 14-day live preview summary
-        _Card(
-          children: <Widget>[
-            Text(
-              bn
-                  ? 'আগামী 14 দিনের তালিকা (✓ = খাবেন, — = বিরতি)'
-                  : '14-Day Preview (✓ = TAKE, — = REST)',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 62,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: previewDays.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 6),
-                itemBuilder: (_, i) {
-                  final d = previewDays[i];
-                  final take = qtyProj != null
-                      ? previewMed.effectiveSlots
-                          .any((s) => qtyProj.unitsFor(d, s.time) != null)
-                      : ScheduleEngine.matchesBaseRecurrence(previewMed, d);
-                  return Container(
-                    width: 44,
-                    decoration: BoxDecoration(
-                      color: take ? p.tealSoft : p.slateSoft,
-                      borderRadius: BorderRadius.circular(12),
-                      border:
-                          d == today ? Border.all(color: p.teal, width: 1.5) : null,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        Text(
-                          l10n.weekdayCompact2(d.weekday),
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: p.inkMuted,
-                          ),
-                        ),
-                        Text(
-                          '${d.day}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: p.ink,
-                          ),
-                        ),
-                        Text(
-                          take ? '✓' : '—',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: take ? p.emeraldDark : p.slate,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
       ],
     );
   }
@@ -1855,12 +1857,12 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             ListTile(
-              leading: const Icon(Icons.camera_alt_rounded),
+              leading: const Icon(LucideIcons.camera),
               title: Text(bn ? 'ওষুধের পাতার ছবি তুলুন' : 'Take photo of strip'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(Icons.photo_library_rounded),
+              leading: const Icon(LucideIcons.image),
               title: Text(bn ? 'গ্যালারি থেকে নিন' : 'Choose from gallery'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
             ),
@@ -2058,8 +2060,8 @@ class _BelaCard extends StatelessWidget {
                   ),
                   Icon(
                     selected
-                        ? Icons.check_circle_rounded
-                        : Icons.circle_outlined,
+                        ? LucideIcons.circleCheck
+                        : LucideIcons.circle,
                     color: selected ? p.teal : p.borderStrong,
                     size: 26,
                   ),
@@ -2089,13 +2091,13 @@ class _BelaCard extends StatelessWidget {
                             onChangeUnits(next < 0.5 ? 0.5 : next);
                           }
                         : null,
-                    icon: const Icon(Icons.remove_rounded),
+                    icon: const Icon(LucideIcons.minus),
                   ),
                   IconButton.outlined(
                     onPressed: units < 100
                         ? () => onChangeUnits(((units + 0.5) * 1000).round() / 1000.0)
                         : null,
-                    icon: const Icon(Icons.add_rounded),
+                    icon: const Icon(LucideIcons.plus),
                   ),
                 ],
               ),
@@ -2163,7 +2165,7 @@ class _MiniStepper extends StatelessWidget {
           children: <Widget>[
             IconButton.outlined(
               onPressed: value > min ? () => onChanged(value - 1) : null,
-              icon: const Icon(Icons.remove_rounded, size: 18),
+              icon: const Icon(LucideIcons.minus, size: 18),
               visualDensity: VisualDensity.compact,
             ),
             Padding(
@@ -2172,7 +2174,7 @@ class _MiniStepper extends StatelessWidget {
             ),
             IconButton.outlined(
               onPressed: value < max ? () => onChanged(value + 1) : null,
-              icon: const Icon(Icons.add_rounded, size: 18),
+              icon: const Icon(LucideIcons.plus, size: 18),
               visualDensity: VisualDensity.compact,
             ),
           ],

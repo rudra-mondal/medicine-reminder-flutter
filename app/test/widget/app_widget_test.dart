@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:medicine_reminder/app.dart';
 import 'package:medicine_reminder/core/time/clock.dart';
 import 'package:medicine_reminder/core/time/date_key.dart';
@@ -71,8 +72,8 @@ void main() {
     final datePos = tester.getTopLeft(find.text('Friday, 25 December 2026'));
     expect(namePos.dy, lessThan(datePos.dy));
     expect(namePos.dx, closeTo(datePos.dx, 0.5));
-    expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.calendar_month_rounded), findsNothing);
+    expect(find.byIcon(LucideIcons.moon), findsOneWidget);
+    expect(find.byIcon(LucideIcons.calendarDays), findsNothing);
   });
 
   testWidgets('header theme toggle switches light/dark Midnight Navy theme cleanly across tabs', (tester) async {
@@ -90,11 +91,11 @@ void main() {
     expect(lightMark.tabletColor, BrandColors.coral);
     expect(lightMark.capsuleColor, BrandColors.navy);
 
-    await tester.tap(find.byIcon(Icons.dark_mode_rounded));
+    await tester.tap(find.byIcon(LucideIcons.moon));
     await tester.pumpAndSettle();
 
     expect(ctrl.settings.isDarkMode, isTrue);
-    expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
+    expect(find.byIcon(LucideIcons.sun), findsOneWidget);
     final darkMark = tester.widget<BrandMark>(find.byType(BrandMark));
     expect(darkMark.tabletColor, BrandColors.peach);
     expect(darkMark.capsuleColor, Colors.white);

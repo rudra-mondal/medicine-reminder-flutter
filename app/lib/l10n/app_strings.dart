@@ -356,15 +356,15 @@ class AppL10n {
 
   // Notification & Widget native localization strings (sent inside snapshot/alarms)
   Map<String, String> nativeWidgetStrings() => <String, String>{
-        'takeToday': isBangla ? 'আজ ওষুধ খেতে হবে' : 'TAKE TODAY',
+        'takeToday': isBangla ? 'আজ ওষুধ আছে' : 'TAKE TODAY',
         'allDone': isBangla ? 'সব শেষ ✓' : 'ALL DONE ✓',
-        'restDay': isBangla ? 'আজ কোনো ওষুধ নেই' : 'REST DAY',
-        'paused': isBangla ? 'ওষুধ বন্ধ আছে' : 'PAUSED',
+        'restDay': isBangla ? 'আজ বিরতি' : 'REST DAY',
+        'paused': isBangla ? 'বন্ধ আছে' : 'PAUSED',
         'doseDue': isBangla ? 'এখন সময়!' : 'DOSE DUE',
         'skipped': isBangla ? 'বাদ দেওয়া' : 'SKIPPED',
         'setUp': isBangla ? 'শুরু করুন' : 'SET UP',
         'newDay': isBangla ? 'নতুন দিন' : 'NEW DAY',
-        'markTaken': isBangla ? 'খেয়েছি ✓' : 'MARK TAKEN  ✓',
+        'markTaken': isBangla ? 'খেয়েছি' : 'MARK TAKEN',
         'noMedicineToday': isBangla
             ? 'আজ কোনো ওষুধ নেই'
             : 'No medicine scheduled today',
@@ -380,6 +380,8 @@ class AppL10n {
         'badgePause': isBangla ? 'বন্ধ' : 'PAUSE',
         'badgeOpen': isBangla ? 'খুলুন' : 'OPEN',
         'tapRefresh': isBangla ? 'ট্যাপ করে আপডেট করুন' : "Tap to refresh today's schedule",
+        'tapToMarkHint': isBangla ? 'গোল চিহ্নে চাপলে খাওয়া হবে' : 'Tap a dose to mark taken',
+        'moreDosesFmt': isBangla ? 'আরও {n}টি ওষুধ আছে' : '+{n} more in app',
         'notifTakenBtn': isBangla ? 'খেয়েছি' : 'MARK TAKEN',
         'notifSnoozeFmt': isBangla ? '{min} মি. পরে' : 'Snooze {min}m',
         'alarmHeader': isBangla ? 'ওষুধ খাওয়ার সময় হয়েছে' : 'TIME FOR YOUR MEDICINE',
@@ -402,7 +404,7 @@ class AppL10n {
 
   String weekdayCompact2(int dartWeekday) {
     if (!isBangla) return weekdayShort(dartWeekday).substring(0, 2);
-    const bn2 = <String>['সো', 'ম', 'বু', 'বৃ', 'শু', 'শ', 'র'];
+    const bn2 = <String>['সোম', 'মঙ্গ', 'বুধ', 'বৃহ', 'শুক্র', 'শনি', 'রবি'];
     return bn2[dartWeekday - 1];
   }
 
