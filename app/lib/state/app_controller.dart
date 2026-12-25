@@ -190,6 +190,16 @@ class AppController extends ChangeNotifier {
     await _reloadFromDb();
   }
 
+  QuantityCourseProjection? projectionForMedicine(Medicine medicine) {
+    if (!medicine.isQuantityCourse) return null;
+    final latestLogs = ScheduleEngine.indexLatestLogs(_logs);
+    return ScheduleEngine.projectQuantityCourse(
+      medicine: medicine,
+      overrides: _overrides,
+      latestLogByKey: latestLogs,
+    );
+  }
+
   DaySummary summaryForDate(DateKey date, {String? filterMedicineId}) {
     return ScheduleEngine.resolveDay(
       date: date,
@@ -436,6 +446,7 @@ class AppController extends ChangeNotifier {
     required String medicineId,
     required DateKey date,
     required TimeOfDayKey time,
+    double? unitsAmount,
     String note = '',
   }) async {
     final ov = DayOverride(
@@ -444,6 +455,7 @@ class AppController extends ChangeNotifier {
       overrideDate: date,
       timeKey: time,
       overrideType: DayOverrideType.extraDose,
+      unitsAmount: (unitsAmount != null && unitsAmount > 0) ? unitsAmount : null,
       note: note,
       createdAtMs: clock.nowMs(),
     );

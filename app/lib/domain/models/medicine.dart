@@ -17,6 +17,36 @@ enum RecurrenceType {
   }
 }
 
+/// How a medicine course terminates: ongoing, fixed calendar date, or total unit supply.
+enum CourseEndMode {
+  never,
+  date,
+  quantity;
+
+  static CourseEndMode fromStorage(String? value, {required bool hasEndDate}) {
+    return switch (value) {
+      'date' => CourseEndMode.date,
+      'quantity' => CourseEndMode.quantity,
+      'never' => CourseEndMode.never,
+      _ => hasEndDate ? CourseEndMode.date : CourseEndMode.never,
+    };
+  }
+}
+
+/// Formats decimal unit quantities cleanly (`10.0` -> `"10"`, `0.5` -> `"0.5"`).
+String formatUnitAmount(double value) {
+  final rounded = (value * 1000).round() / 1000.0;
+  if ((rounded - rounded.roundToDouble()).abs() < 1e-6) {
+    return '${rounded.round()}';
+  }
+  var s = rounded.toStringAsFixed(2);
+  while (s.endsWith('0')) {
+    s = s.substring(0, s.length - 1);
+  }
+  if (s.endsWith('.')) s = s.substring(0, s.length - 1);
+  return s;
+}
+
 enum MealTiming {
   anytime(AppStrings.mealAnytime),
   emptyStomach(AppStrings.mealEmptyStomach),
@@ -206,6 +236,9 @@ class Medicine {
     required this.anchorDate,
     required this.startDate,
     this.endDate,
+    this.endMode,
+    this.totalQuantity,
+    this.unitsPerDose = 1.0,
     this.isPaused = false,
     this.pausedFrom,
     required this.doseTimes,
@@ -231,6 +264,9 @@ class Medicine {
   final DateKey anchorDate;
   final DateKey startDate;
   final DateKey? endDate;
+  final CourseEndMode? endMode;
+  final double? totalQuantity;
+  final double unitsPerDose;
   final bool isPaused;
   final DateKey? pausedFrom;
   final List<TimeOfDayKey> doseTimes;
@@ -239,6 +275,19 @@ class Medicine {
   final int createdAtMs;
   final int updatedAtMs;
   final int? deletedAtMs;
+
+  /// Resolved course end mode (backward-compatible with medicines created before schema v2).
+  CourseEndMode get effectiveEndMode {
+    if (endMode != null) return endMode!;
+    if (totalQuantity != null && totalQuantity! > 0) return CourseEndMode.quantity;
+    if (endDate != null) return CourseEndMode.date;
+    return CourseEndMode.never;
+  }
+
+  bool get isQuantityCourse =>
+      effectiveEndMode == CourseEndMode.quantity &&
+      totalQuantity != null &&
+      totalQuantity! > 0;
 
   bool get isDeleted => deletedAtMs != null;
 
@@ -281,6 +330,10 @@ class Medicine {
     DateKey? startDate,
     DateKey? endDate,
     bool clearEndDate = false,
+    CourseEndMode? endMode,
+    double? totalQuantity,
+    bool clearTotalQuantity = false,
+    double? unitsPerDose,
     bool? isPaused,
     DateKey? pausedFrom,
     bool clearPausedFrom = false,
@@ -307,6 +360,10 @@ class Medicine {
       anchorDate: anchorDate ?? this.anchorDate,
       startDate: startDate ?? this.startDate,
       endDate: clearEndDate ? null : (endDate ?? this.endDate),
+      endMode: endMode ?? this.endMode,
+      totalQuantity:
+          clearTotalQuantity ? null : (totalQuantity ?? this.totalQuantity),
+      unitsPerDose: unitsPerDose ?? this.unitsPerDose,
       isPaused: isPaused ?? this.isPaused,
       pausedFrom: clearPausedFrom ? null : (pausedFrom ?? this.pausedFrom),
       doseTimes: doseTimes ?? this.doseTimes,
@@ -334,6 +391,9 @@ class Medicine {
         'anchorDate': anchorDate.iso,
         'startDate': startDate.iso,
         'endDate': endDate?.iso,
+        'endMode': effectiveEndMode.name,
+        'totalQuantity': totalQuantity,
+        'unitsPerDose': unitsPerDose,
         'isPaused': isPaused,
         'pausedFrom': pausedFrom?.iso,
         'doseTimes': doseTimes.map((t) => t.iso).toList(),
@@ -359,6 +419,16 @@ class Medicine {
             : const AlertPolicy());
     final anchor = DateKey.parse(json['anchorDate'].toString());
     final start = DateKey.tryParse(json['startDate']?.toString()) ?? anchor;
+    final parsedEndDate = DateKey.tryParse(json['endDate']?.toString());
+    final parsedTotal = _doubleOrNull(json['totalQuantity']);
+    final validTotal =
+        (parsedTotal != null && parsedTotal > 0) ? parsedTotal : null;
+    final parsedUnits = _doubleOrNull(json['unitsPerDose']) ?? 1.0;
+    final safeUnits = parsedUnits > 0 ? parsedUnits : 1.0;
+    final parsedMode = CourseEndMode.fromStorage(
+      json['endMode']?.toString(),
+      hasEndDate: parsedEndDate != null,
+    );
     return Medicine(
       id: json['id'].toString(),
       name: json['name'].toString(),
@@ -376,7 +446,10 @@ class Medicine {
       weekdaysMask: _int(json['weekdaysMask'], 0) & 0x7F,
       anchorDate: anchor,
       startDate: start,
-      endDate: DateKey.tryParse(json['endDate']?.toString()),
+      endDate: parsedEndDate,
+      endMode: parsedMode,
+      totalQuantity: validTotal,
+      unitsPerDose: safeUnits,
       isPaused: _bool(json['isPaused'], false),
       pausedFrom: DateKey.tryParse(json['pausedFrom']?.toString()),
       doseTimes: normalizedTimes.isEmpty
@@ -402,4 +475,15 @@ int _int(Object? v, int fallback) {
   if (v is num) return v.toInt();
   if (v is String) return int.tryParse(v) ?? fallback;
   return fallback;
+}
+
+double? _doubleOrNull(Object? v) {
+  if (v == null) return null;
+  if (v is double) return v.isFinite ? v : null;
+  if (v is num) return v.toDouble();
+  if (v is String) {
+    final parsed = double.tryParse(v);
+    return (parsed != null && parsed.isFinite) ? parsed : null;
+  }
+  return null;
 }

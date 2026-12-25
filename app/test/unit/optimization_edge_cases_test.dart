@@ -291,10 +291,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('ওষুধের তথ্য'), findsOneWidget);
-      await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
       await tester.pumpAndSettle();
       expect(find.text('খাওয়ার নিয়ম'), findsOneWidget);
-      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+      await tester.drag(find.byType(ListView).first, const Offset(0, -900));
       await tester.pumpAndSettle();
       expect(find.text('রিমাইন্ডার অ্যালার্ট'), findsOneWidget);
     });

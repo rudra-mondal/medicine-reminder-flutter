@@ -25,6 +25,7 @@ class DayOverride {
     required this.overrideType,
     this.pairedOverrideId,
     this.linkedDate,
+    this.unitsAmount,
     this.note = '',
     required this.createdAtMs,
   });
@@ -40,6 +41,9 @@ class DayOverride {
   /// Links `shiftOut` and `shiftIn` pairs for clean non-destructive removal.
   final String? pairedOverrideId;
   final DateKey? linkedDate;
+
+  /// Optional physical units consumed by an `extraDose` (defaults to medicine's `unitsPerDose`).
+  final double? unitsAmount;
   final String note;
   final int createdAtMs;
 
@@ -51,20 +55,30 @@ class DayOverride {
         'overrideType': overrideType.name,
         'pairedOverrideId': pairedOverrideId,
         'linkedDate': linkedDate?.iso,
+        'unitsAmount': unitsAmount,
         'note': note,
         'createdAtMs': createdAtMs,
       };
 
-  factory DayOverride.fromJson(Map<String, Object?> json) => DayOverride(
-        id: json['id'].toString(),
-        medicineId: json['medicineId'].toString(),
-        overrideDate: DateKey.parse(json['overrideDate'].toString()),
-        timeKey: TimeOfDayKey.tryParse(json['timeKey']?.toString()),
-        overrideType:
-            DayOverrideType.fromStorage(json['overrideType']?.toString()),
-        pairedOverrideId: json['pairedOverrideId'] as String?,
-        linkedDate: DateKey.tryParse(json['linkedDate']?.toString()),
-        note: json['note']?.toString() ?? '',
-        createdAtMs: (json['createdAtMs'] as num?)?.toInt() ?? 0,
-      );
+  factory DayOverride.fromJson(Map<String, Object?> json) {
+    final rawUnits = json['unitsAmount'];
+    final parsedUnits = rawUnits is num
+        ? rawUnits.toDouble()
+        : (rawUnits is String ? double.tryParse(rawUnits) : null);
+    return DayOverride(
+      id: json['id'].toString(),
+      medicineId: json['medicineId'].toString(),
+      overrideDate: DateKey.parse(json['overrideDate'].toString()),
+      timeKey: TimeOfDayKey.tryParse(json['timeKey']?.toString()),
+      overrideType:
+          DayOverrideType.fromStorage(json['overrideType']?.toString()),
+      pairedOverrideId: json['pairedOverrideId'] as String?,
+      linkedDate: DateKey.tryParse(json['linkedDate']?.toString()),
+      unitsAmount: (parsedUnits != null && parsedUnits.isFinite && parsedUnits > 0)
+          ? parsedUnits
+          : null,
+      note: json['note']?.toString() ?? '',
+      createdAtMs: (json['createdAtMs'] as num?)?.toInt() ?? 0,
+    );
+  }
 }

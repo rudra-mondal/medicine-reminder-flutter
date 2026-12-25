@@ -36,6 +36,8 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
   late final TextEditingController _dosageCtrl;
   late final TextEditingController _customMealCtrl;
   late final TextEditingController _notesCtrl;
+  late final TextEditingController _totalQtyCtrl;
+  late final TextEditingController _perDoseCtrl;
 
   late String _id;
   late int _createdAtMs;
@@ -49,6 +51,8 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
   late DateKey _anchorDate;
   late DateKey _startDate;
   DateKey? _endDate;
+  late CourseEndMode _endMode;
+  late bool _showCustomAnchor;
   late List<TimeOfDayKey> _doseTimes;
   late AlertPolicy _alertPolicy;
   bool _saving = false;
@@ -66,6 +70,14 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     _dosageCtrl = TextEditingController(text: base?.dosageLabel ?? '1 tablet');
     _customMealCtrl = TextEditingController(text: base?.mealTimingCustom ?? '');
     _notesCtrl = TextEditingController(text: base?.notes ?? '');
+    _totalQtyCtrl = TextEditingController(
+      text: base?.totalQuantity != null
+          ? formatUnitAmount(base!.totalQuantity!)
+          : '10',
+    );
+    _perDoseCtrl = TextEditingController(
+      text: formatUnitAmount(base?.unitsPerDose ?? 1.0),
+    );
     _mealTiming = base?.mealTiming ?? MealTiming.afterBreakfast;
     _pillShape = base?.pillShape ?? PillShape.capsule;
     _colorHex = base?.colorHex ?? AppColors.medicinePalette.first;
@@ -82,6 +94,8 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     _anchorDate = base?.anchorDate ?? today;
     _startDate = base?.startDate ?? today;
     _endDate = base?.endDate;
+    _endMode = base?.effectiveEndMode ?? CourseEndMode.never;
+    _showCustomAnchor = base != null && base.anchorDate != base.startDate;
     _doseTimes = List<TimeOfDayKey>.of(
       base?.doseTimes ?? <TimeOfDayKey>[TimeOfDayKey(9, 0)],
     );
@@ -103,7 +117,21 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     _dosageCtrl.dispose();
     _customMealCtrl.dispose();
     _notesCtrl.dispose();
+    _totalQtyCtrl.dispose();
+    _perDoseCtrl.dispose();
     super.dispose();
+  }
+
+  double? get _parsedTotalQty {
+    final v = double.tryParse(_totalQtyCtrl.text.trim());
+    if (v == null || !v.isFinite || v <= 0) return null;
+    return v;
+  }
+
+  double? get _parsedPerDose {
+    final v = double.tryParse(_perDoseCtrl.text.trim());
+    if (v == null || !v.isFinite || v <= 0) return null;
+    return v;
   }
 
   Medicine _buildPreviewMedicine() {
@@ -133,9 +161,12 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
       recurrenceType: _recurrenceType,
       intervalDays: _intervalDays,
       weekdaysMask: _weekdaysMask,
-      anchorDate: _anchorDate,
+      anchorDate: _showCustomAnchor ? _anchorDate : _startDate,
       startDate: _startDate,
-      endDate: _endDate,
+      endDate: _endMode == CourseEndMode.date ? _endDate : null,
+      endMode: _endMode,
+      totalQuantity: _endMode == CourseEndMode.quantity ? _parsedTotalQty : null,
+      unitsPerDose: _parsedPerDose ?? 1.0,
       isPaused: widget.initialMedicine?.isPaused ?? false,
       pausedFrom: widget.initialMedicine?.pausedFrom,
       doseTimes: InputValidator.normalizeDoseTimes(_doseTimes),
@@ -443,33 +474,82 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                       );
                     },
                   ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: context,
-                        initialDate: _anchorDate.toLocalDateTime(),
-                        firstDate: today.addDays(-365).toLocalDateTime(),
-                        lastDate: today.addDays(365).toLocalDateTime(),
-                        helpText: bn
-                            ? 'প্রথম ওষুধ খাওয়ার দিন বেছে নিন'
-                            : 'First TAKE day (sets the alternating pattern)',
-                      );
-                      if (picked != null) {
-                        final dk = DateKey.fromDateTime(picked);
-                        setState(() {
-                          _anchorDate = dk;
-                          if (_startDate.isAfter(dk)) _startDate = dk;
-                        });
-                      }
-                    },
-                    icon: const Icon(Icons.event_rounded),
-                    label: Text(
-                      bn
-                          ? 'শুরুর বা পরের ওষুধের দিন: ${l10n.shortDateWithDay(_anchorDate)}'
-                          : 'Next / First TAKE day: ${l10n.shortDateWithDay(_anchorDate)}',
+                  const SizedBox(height: 10),
+                  if (!_showCustomAnchor)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => setState(() {
+                          _showCustomAnchor = true;
+                          _anchorDate = _startDate;
+                        }),
+                        icon: const Icon(Icons.tune_rounded, size: 17),
+                        label: Text(
+                          bn
+                              ? 'আগেই শুরু হয়ে থাকলে পরের খাওয়ার দিন দিন'
+                              : 'Already started earlier? Pick next TAKE day',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    )
+                  else ...<Widget>[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: p.canvas,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: p.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Text(
+                            bn
+                                ? 'কোন দিন খাবেন আর কোন দিন বিরতি তা এই তারিখ ঠিক করে। শুরুর তারিখের আগের দিনগুলো মিস দেখাবে না।'
+                                : 'Sets which days are TAKE vs REST. Earlier days before Start date are never marked Missed.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: _anchorDate.toLocalDateTime(),
+                                firstDate: today.addDays(-365).toLocalDateTime(),
+                                lastDate: today.addDays(365).toLocalDateTime(),
+                                helpText: bn
+                                    ? 'পরের ওষুধ খাওয়ার দিন বেছে নিন'
+                                    : 'Pick a TAKE day to lock the pattern',
+                              );
+                              if (picked != null) {
+                                setState(
+                                  () => _anchorDate = DateKey.fromDateTime(picked),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.event_rounded),
+                            label: Text(
+                              bn
+                                  ? 'পরের খাওয়ার দিন: ${l10n.shortDateWithDay(_anchorDate)}'
+                                  : 'Rhythm TAKE day: ${l10n.shortDateWithDay(_anchorDate)}',
+                            ),
+                          ),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () => setState(() {
+                                _showCustomAnchor = false;
+                                _anchorDate = _startDate;
+                              }),
+                              child: Text(
+                                bn ? 'শুরুর তারিখের সাথে মিলিয়ে নিন' : 'Sync with Start date',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                 ],
                 if (_recurrenceType == RecurrenceType.specificWeekdays) ...<Widget>[
                   Wrap(
@@ -498,125 +578,234 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   ),
                 ],
                 const SizedBox(height: 14),
-                Text(
-                  bn
-                      ? 'আগামী 14 দিনের তালিকা (✓ = খাবেন, — = বিরতি)'
-                      : 'Live 14-Day Preview (✓ = TAKE, — = REST)',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  height: 62,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: previewDays.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 6),
-                    itemBuilder: (_, i) {
-                      final d = previewDays[i];
-                      final take =
-                          ScheduleEngine.matchesBaseRecurrence(previewMed, d);
-                      return Container(
-                        width: 44,
-                        decoration: BoxDecoration(
-                          color: take ? p.tealSoft : p.slateSoft,
-                          borderRadius: BorderRadius.circular(12),
-                          border: d == today
-                              ? Border.all(color: p.teal, width: 1.5)
-                              : null,
+                Builder(
+                  builder: (context) {
+                    final qtyProj = previewMed.isQuantityCourse
+                        ? ScheduleEngine.projectQuantityCourse(
+                            medicine: previewMed,
+                            overrides: widget.isNew
+                                ? const []
+                                : widget.controller.overrides,
+                            latestLogByKey: widget.isNew
+                                ? const {}
+                                : ScheduleEngine.indexLatestLogs(
+                                    widget.controller.logs,
+                                  ),
+                          )
+                        : null;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        Text(
+                          bn
+                              ? 'আগামী 14 দিনের তালিকা (✓ = খাবেন, — = বিরতি)'
+                              : 'Live 14-Day Preview (✓ = TAKE, — = REST)',
+                          style: Theme.of(context).textTheme.bodySmall,
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: <Widget>[
-                            Text(
-                              l10n.weekdayCompact2(d.weekday),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: p.inkMuted,
-                              ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 62,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: previewDays.length,
+                            separatorBuilder: (_, _) => const SizedBox(width: 6),
+                            itemBuilder: (_, i) {
+                              final d = previewDays[i];
+                              final take = qtyProj != null
+                                  ? previewMed.doseTimes
+                                      .any((t) => qtyProj.unitsFor(d, t) != null)
+                                  : ScheduleEngine.matchesBaseRecurrence(previewMed, d);
+                              return Container(
+                                width: 44,
+                                decoration: BoxDecoration(
+                                  color: take ? p.tealSoft : p.slateSoft,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: d == today
+                                      ? Border.all(color: p.teal, width: 1.5)
+                                      : null,
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: <Widget>[
+                                    Text(
+                                      l10n.weekdayCompact2(d.weekday),
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w600,
+                                        color: p.inkMuted,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${d.day}',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: p.ink,
+                                      ),
+                                    ),
+                                    Text(
+                                      take ? '✓' : '—',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: take ? p.emeraldDark : p.slate,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            final picked = await showDatePicker(
+                              context: context,
+                              initialDate: _startDate.toLocalDateTime(),
+                              firstDate: today.addDays(-365).toLocalDateTime(),
+                              lastDate: today.addDays(730).toLocalDateTime(),
+                            );
+                            if (picked != null) {
+                              setState(() {
+                                _startDate = DateKey.fromDateTime(picked);
+                                if (!_showCustomAnchor) _anchorDate = _startDate;
+                                if (_endDate != null &&
+                                    _endDate!.isBefore(_startDate)) {
+                                  _endDate = null;
+                                }
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.play_arrow_rounded, size: 19),
+                          label: Text(
+                            bn
+                                ? 'শুরুর তারিখ: ${l10n.shortDateWithDay(_startDate)}'
+                                : 'Start date: ${l10n.shortDateWithDay(_startDate)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          bn ? 'কবে শেষ হবে' : 'Course Duration',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 8),
+                        SegmentedButton<CourseEndMode>(
+                          segments: <ButtonSegment<CourseEndMode>>[
+                            ButtonSegment<CourseEndMode>(
+                              value: CourseEndMode.never,
+                              label: Text(l10n.endModeNever),
                             ),
-                            Text(
-                              '${d.day}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                color: p.ink,
-                              ),
+                            ButtonSegment<CourseEndMode>(
+                              value: CourseEndMode.date,
+                              label: Text(l10n.endModeDate),
                             ),
-                            Text(
-                              take ? '✓' : '—',
+                            ButtonSegment<CourseEndMode>(
+                              value: CourseEndMode.quantity,
+                              label: Text(l10n.endModeQuantity),
+                            ),
+                          ],
+                          selected: <CourseEndMode>{_endMode},
+                          onSelectionChanged: (sel) => setState(() {
+                            _endMode = sel.first;
+                            if (_endMode == CourseEndMode.date && _endDate == null) {
+                              _endDate = _startDate.addDays(30);
+                            }
+                          }),
+                        ),
+                        if (_endMode == CourseEndMode.date) ...<Widget>[
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: context,
+                                initialDate: (_endDate ?? _startDate.addDays(30))
+                                    .toLocalDateTime(),
+                                firstDate: _startDate.toLocalDateTime(),
+                                lastDate: today.addDays(1825).toLocalDateTime(),
+                              );
+                              if (picked != null) {
+                                setState(
+                                  () => _endDate = DateKey.fromDateTime(picked),
+                                );
+                              }
+                            },
+                            icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                            label: Text(
+                              _endDate == null
+                                  ? (bn ? 'শেষের তারিখ বেছে নিন' : 'Pick end date')
+                                  : (bn
+                                      ? 'শেষের তারিখ: ${l10n.shortDateWithDay(_endDate!)}'
+                                      : 'End date: ${l10n.shortDateWithDay(_endDate!)}'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                        if (_endMode == CourseEndMode.quantity) ...<Widget>[
+                          const SizedBox(height: 10),
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _totalQtyCtrl,
+                                  keyboardType: const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                                  decoration: InputDecoration(
+                                    labelText: bn ? 'মোট কয়টি ওষুধ' : 'Total units',
+                                    hintText: '10',
+                                  ),
+                                  onChanged: (_) => setState(() {}),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: TextFormField(
+                                  controller: _perDoseCtrl,
+                                  keyboardType: const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                                  decoration: InputDecoration(
+                                    labelText: bn ? 'প্রতি বারে কয়টি' : 'Per dose',
+                                    hintText: '1',
+                                  ),
+                                  onChanged: (_) => setState(() {}),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.tealSoft,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              qtyProj?.projectedEndDate != null
+                                  ? (bn
+                                      ? 'আনুমানিক শেষ: ${l10n.shortDateWithDay(qtyProj!.projectedEndDate!)} (${qtyProj.plannedDosesCount} বার)'
+                                      : 'Ends around ${l10n.shortDateWithDay(qtyProj!.projectedEndDate!)} (${qtyProj.plannedDosesCount} doses)')
+                                  : (bn
+                                      ? 'সঠিক সংখ্যা লিখুন (যেমন: 10 বা 0.5)'
+                                      : 'Enter a valid amount (e.g., 10 or 0.5)'),
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: take ? p.emeraldDark : p.slate,
+                                color: p.tealDark,
                               ),
                             ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: <Widget>[
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () async {
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: _startDate.toLocalDateTime(),
-                            firstDate: today.addDays(-365).toLocalDateTime(),
-                            lastDate: today.addDays(730).toLocalDateTime(),
-                          );
-                          if (picked != null) {
-                            setState(() {
-                              _startDate = DateKey.fromDateTime(picked);
-                              if (_endDate != null && _endDate!.isBefore(_startDate)) {
-                                _endDate = null;
-                              }
-                            });
-                          }
-                        },
-                        child: Text(
-                          bn
-                              ? 'শুরু: ${_startDate.day} ${l10n.monthShort(_startDate.month)}'
-                              : 'Start: ${_startDate.day} ${l10n.monthShort(_startDate.month)}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () async {
-                          if (_endDate != null) {
-                            setState(() => _endDate = null);
-                            return;
-                          }
-                          final picked = await showDatePicker(
-                            context: context,
-                            initialDate: _startDate.addDays(30).toLocalDateTime(),
-                            firstDate: _startDate.toLocalDateTime(),
-                            lastDate: today.addDays(1825).toLocalDateTime(),
-                          );
-                          if (picked != null) {
-                            setState(() => _endDate = DateKey.fromDateTime(picked));
-                          }
-                        },
-                        child: Text(
-                          _endDate == null
-                              ? (bn ? 'শেষ: নেই (চলবে)' : 'End: Never')
-                              : (bn
-                                  ? 'শেষ: ${_endDate!.day} ${l10n.monthShort(_endDate!.month)} ✕'
-                                  : 'End: ${_endDate!.day} ${l10n.monthShort(_endDate!.month)} ✕'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
+                          ),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -866,10 +1055,18 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     final timesErr = _doseTimes.isEmpty
         ? (bn ? 'কমপক্ষে একটি সময় যোগ করুন।' : InputValidator.validateDoseTimes(_doseTimes))
         : InputValidator.validateDoseTimes(_doseTimes);
-    final rangeErr = (_endDate != null && _endDate!.isBefore(_startDate))
-        ? (bn ? 'শেষের তারিখ শুরুর আগে হতে পারবে না।' : InputValidator.validateDateRange(_startDate, _endDate))
-        : InputValidator.validateDateRange(_startDate, _endDate);
-    final err = intervalErr ?? timesErr ?? rangeErr;
+    final effectiveEndDate = _endMode == CourseEndMode.date ? _endDate : null;
+    final rangeErr = (effectiveEndDate != null && effectiveEndDate.isBefore(_startDate))
+        ? (bn ? 'শেষের তারিখ শুরুর আগে হতে পারবে না।' : InputValidator.validateDateRange(_startDate, effectiveEndDate))
+        : InputValidator.validateDateRange(_startDate, effectiveEndDate);
+    final qtyErr = _endMode == CourseEndMode.quantity
+        ? (_parsedTotalQty == null
+            ? (bn ? 'মোট ওষুধের সঠিক সংখ্যা লিখুন।' : 'Please enter a valid total quantity (> 0).')
+            : (_parsedPerDose == null
+                ? (bn ? 'প্রতি বারে কয়টি খাবেন তা সঠিকভাবে লিখুন।' : 'Please enter a valid per-dose amount (> 0).')
+                : null))
+        : null;
+    final err = intervalErr ?? timesErr ?? rangeErr ?? qtyErr;
     if (err != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()

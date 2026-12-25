@@ -372,6 +372,9 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
         'anchor_date': m.anchorDate.iso,
         'start_date': m.startDate.iso,
         'end_date': m.endDate?.iso,
+        'end_mode': m.effectiveEndMode.name,
+        'total_quantity': m.totalQuantity,
+        'units_per_dose': m.unitsPerDose,
         'is_paused': m.isPaused ? 1 : 0,
         'paused_from': m.pausedFrom?.iso,
         'dose_times_json': jsonEncode(m.doseTimes.map((t) => t.iso).toList()),
@@ -411,6 +414,14 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
       anchorDate: DateKey.parse(r['anchor_date'] as String),
       startDate: DateKey.parse(r['start_date'] as String),
       endDate: DateKey.tryParse(r['end_date'] as String?),
+      endMode: CourseEndMode.fromStorage(
+        r['end_mode'] as String?,
+        hasEndDate: r['end_date'] != null,
+      ),
+      totalQuantity: (r['total_quantity'] as num?)?.toDouble(),
+      unitsPerDose: ((r['units_per_dose'] as num?)?.toDouble() ?? 1.0) > 0
+          ? ((r['units_per_dose'] as num?)?.toDouble() ?? 1.0)
+          : 1.0,
       isPaused: (r['is_paused'] as num).toInt() == 1,
       pausedFrom: DateKey.tryParse(r['paused_from'] as String?),
       doseTimes: times.isEmpty ? <TimeOfDayKey>[TimeOfDayKey(8, 0)] : times,
@@ -438,6 +449,7 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
         'override_type': o.overrideType.name,
         'paired_override_id': o.pairedOverrideId,
         'linked_date': o.linkedDate?.iso,
+        'units_amount': o.unitsAmount,
         'note': o.note,
         'created_at_ms': o.createdAtMs,
       };
@@ -450,6 +462,7 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
         overrideType: DayOverrideType.fromStorage(r['override_type'] as String?),
         pairedOverrideId: r['paired_override_id'] as String?,
         linkedDate: DateKey.tryParse(r['linked_date'] as String?),
+        unitsAmount: (r['units_amount'] as num?)?.toDouble(),
         note: r['note'] as String? ?? '',
         createdAtMs: (r['created_at_ms'] as num).toInt(),
       );

@@ -146,6 +146,8 @@ class _MedicineListCard extends StatelessWidget {
     final l10n = controller.l10n;
     final timesLabel =
         medicine.doseTimes.map((t) => t.format12h()).join(', ');
+    final qtyProj = controller.projectionForMedicine(medicine);
+    final isCompleted = qtyProj?.isCompleted ?? false;
 
     return InkWell(
       onTap: () => _showReadOnlyDetails(context),
@@ -226,6 +228,20 @@ class _MedicineListCard extends StatelessWidget {
                     bg: p.redSoft,
                     fg: p.red,
                   ),
+                if (qtyProj != null && !isCompleted)
+                  _InfoTag(
+                    label: l10n.isBangla
+                        ? '${formatUnitAmount(qtyProj.totalUnits)}টির মধ্যে ${formatUnitAmount(qtyProj.remainingUnits)}টি বাকি${qtyProj.projectedEndDate != null ? ' • শেষ ${qtyProj.projectedEndDate!.day} ${l10n.monthShort(qtyProj.projectedEndDate!.month)}' : ''}'
+                        : '${formatUnitAmount(qtyProj.remainingUnits)}/${formatUnitAmount(qtyProj.totalUnits)} left${qtyProj.projectedEndDate != null ? ' • ends ${qtyProj.projectedEndDate!.day} ${l10n.monthShort(qtyProj.projectedEndDate!.month)}' : ''}',
+                    bg: p.indigoSoft,
+                    fg: p.indigo,
+                  ),
+                if (isCompleted)
+                  _InfoTag(
+                    label: l10n.courseCompleted,
+                    bg: p.emeraldSoft,
+                    fg: p.emeraldDark,
+                  ),
               ],
             ),
             const SizedBox(height: 12),
@@ -269,20 +285,44 @@ class _MedicineListCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: <Widget>[
-                  OutlinedButton.icon(
-                    onPressed: () => controller.togglePauseMedicine(medicine),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                  if (isCompleted)
+                    FilledButton.icon(
+                      onPressed: () async {
+                        final ok = await showConfirmDialog(
+                          context,
+                          title: l10n.isBangla
+                              ? 'ওষুধটি আর্কাইভ করবেন?'
+                              : 'Archive completed medicine?',
+                          message: l10n.isBangla
+                              ? '"${medicine.name}" শেষ হয়ে গেছে। আর্কাইভ করলে পুরনো ক্যালেন্ডার হিসাব নিরাপদ থাকবে।'
+                              : '"${medicine.name}" is completed. Archiving stops future reminders while keeping history safe.',
+                          confirmLabel: l10n.archiveAction,
+                          cancelLabel: l10n.cancel,
+                        );
+                        if (ok) await controller.softDeleteMedicine(medicine.id);
+                      },
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      icon: const Icon(Icons.archive_outlined, size: 18),
+                      label: Text(l10n.archiveAction),
+                    )
+                  else
+                    OutlinedButton.icon(
+                      onPressed: () => controller.togglePauseMedicine(medicine),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      icon: Icon(
+                        medicine.isPaused
+                            ? Icons.play_arrow_rounded
+                            : Icons.pause_rounded,
+                        size: 18,
+                      ),
+                      label: Text(medicine.isPaused ? l10n.resume : l10n.pause),
                     ),
-                    icon: Icon(
-                      medicine.isPaused
-                          ? Icons.play_arrow_rounded
-                          : Icons.pause_rounded,
-                      size: 18,
-                    ),
-                    label: Text(medicine.isPaused ? l10n.resume : l10n.pause),
-                  ),
                   HoldToEditButton(
                     label: l10n.holdToEdit,
                     onUnlocked: onOpenEditor,

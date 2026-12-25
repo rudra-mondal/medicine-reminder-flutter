@@ -242,6 +242,11 @@ class AppL10n {
   String get legendMissed => isBangla ? 'মিস' : 'Missed';
   String get legendRest => isBangla ? 'বিরতি' : 'Rest';
   String get legendMoved => isBangla ? 'দিন বদল' : 'Moved';
+  String get courseCompleted => isBangla ? 'কোর্স শেষ' : 'Course completed';
+  String get archiveAction => isBangla ? 'আর্কাইভ করুন' : 'Archive';
+  String get endModeNever => isBangla ? 'চলবে' : 'Ongoing';
+  String get endModeDate => isBangla ? 'তারিখ' : 'End date';
+  String get endModeQuantity => isBangla ? 'মোট সংখ্যা' : 'Total qty';
   String get moveDay => isBangla ? 'অন্য দিনে নিন' : 'Move day';
   String get skipThisDay => isBangla ? 'এই দিন বাদ' : 'Skip this day';
   String get addExtraDose =>

@@ -58,9 +58,15 @@ class _DayDetailSheetBody extends StatelessWidget {
 
         final p = AppColors.of(context);
         final l10n = controller.l10n;
+        final isToday = date == controller.today;
+        final showRelativeLabel = controller.today.daysUntil(date).abs() <= 1;
         final statusBadge = switch (summary.status) {
           DayStatus.allTaken => (p.emeraldSoft, p.emeraldDark, l10n.heroAllDoneTitle),
-          DayStatus.restDay => (p.slateSoft, p.slate, l10n.heroRestTitle),
+          DayStatus.restDay => (
+              p.slateSoft,
+              p.slate,
+              isToday ? l10n.heroRestTitle : l10n.legendRest,
+            ),
           DayStatus.paused => (p.slateSoft, p.slate, l10n.heroPausedTitle),
           DayStatus.missed => (p.redSoft, p.red, l10n.missed),
           DayStatus.overdue => (p.amberSoft, p.amber, l10n.dueNow),
@@ -86,14 +92,15 @@ class _DayDetailSheetBody extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          l10n.relativeLabel(date, controller.today),
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: p.tealDark,
+                        if (showRelativeLabel)
+                          Text(
+                            l10n.relativeLabel(date, controller.today),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: p.tealDark,
+                            ),
                           ),
-                        ),
                         Text(
                           l10n.fullDate(date),
                           style: Theme.of(context).textTheme.titleLarge,
@@ -260,8 +267,8 @@ class _DayDetailSheetBody extends StatelessWidget {
               ? '$medName (${ov.timeKey!.format12h()}) বাদ'
               : '$medName (${ov.timeKey!.format12h()}) skipped'),
       DayOverrideType.extraDose => bn
-          ? 'বাড়তি ওষুধ: $medName (${ov.timeKey?.format12h() ?? ''})'
-          : 'Extra dose: $medName at ${ov.timeKey?.format12h() ?? ''}',
+          ? 'বাড়তি ওষুধ: $medName (${ov.timeKey?.format12h() ?? ''}${ov.unitsAmount != null ? ' • ${formatUnitAmount(ov.unitsAmount!)}টি' : ''})'
+          : 'Extra dose: $medName at ${ov.timeKey?.format12h() ?? ''}${ov.unitsAmount != null ? ' (${formatUnitAmount(ov.unitsAmount!)})' : ''}',
       DayOverrideType.shiftOut => bn
           ? '${ov.linkedDate != null ? '${l10n.shortDateWithDay(ov.linkedDate!)} এ ' : ''}$medName সরানো হয়েছে'
           : 'Moved $medName out to ${ov.linkedDate != null ? l10n.shortDateWithDay(ov.linkedDate!) : 'another day'}',
@@ -280,83 +287,146 @@ class _DayDetailSheetBody extends StatelessWidget {
           )
         : meds.first;
     var selectedTime = selectedMed.doseTimes.first;
+    var selectedUnits = selectedMed.unitsPerDose;
+    final step = (selectedUnits * 2).round() % 2 == 1 ? 0.5 : 1.0;
 
     final l10n = controller.l10n;
     final bn = l10n.isBangla;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setState) => AlertDialog(
-          backgroundColor: AppColors.of(ctx).surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: Text(bn ? 'একবারের বাড়তি ওষুধ' : 'Add one-time dose'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                bn
-                    ? 'শুধু ${l10n.shortDateWithDay(date)} এর জন্য। আপনার নিয়মিত নিয়ম আগের মতোই থাকবে।'
-                    : 'Only for ${l10n.shortDateWithDay(date)}. Your repeating schedule stays unchanged.',
-                style: Theme.of(ctx).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 14),
-              DropdownButtonFormField<Medicine>(
-                initialValue: selectedMed,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  labelText: bn ? 'ওষুধ' : 'Medicine',
-                ),
-                items: meds
-                    .map((m) => DropdownMenuItem<Medicine>(
-                          value: m,
-                          child: Text(
-                            m.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ))
-                    .toList(),
-                onChanged: (v) {
-                  if (v != null) setState(() => selectedMed = v);
-                },
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final picked = await showTimePicker(
-                    context: ctx,
-                    initialTime: TimeOfDay(
-                      hour: selectedTime.hour,
-                      minute: selectedTime.minute,
-                    ),
-                  );
-                  if (picked != null) {
-                    setState(
-                      () => selectedTime = TimeOfDayKey(picked.hour, picked.minute),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.schedule_rounded),
-                label: Text(
+        builder: (ctx, setState) {
+          final currentStep = (selectedUnits * 2).round() % 2 == 1 ? 0.5 : step;
+          return AlertDialog(
+            backgroundColor: AppColors.of(ctx).surface,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            title: Text(bn ? 'একবারের বাড়তি ওষুধ' : 'Add one-time dose'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
                   bn
-                      ? 'সময়: ${selectedTime.format12h()}'
-                      : 'Time: ${selectedTime.format12h()}',
+                      ? 'শুধু ${l10n.shortDateWithDay(date)} এর জন্য। আপনার নিয়মিত নিয়ম আগের মতোই থাকবে।'
+                      : 'Only for ${l10n.shortDateWithDay(date)}. Your repeating schedule stays unchanged.',
+                  style: Theme.of(ctx).textTheme.bodySmall,
                 ),
+                const SizedBox(height: 14),
+                DropdownButtonFormField<Medicine>(
+                  initialValue: selectedMed,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: bn ? 'ওষুধ' : 'Medicine',
+                  ),
+                  items: meds
+                      .map((m) => DropdownMenuItem<Medicine>(
+                            value: m,
+                            child: Text(
+                              m.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) {
+                      setState(() {
+                        selectedMed = v;
+                        selectedTime = v.doseTimes.first;
+                        selectedUnits = v.unitsPerDose;
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        bn ? 'পরিমাণ' : 'Amount',
+                        style: Theme.of(ctx).textTheme.titleSmall,
+                      ),
+                    ),
+                    IconButton.outlined(
+                      onPressed: selectedUnits > 0.5
+                          ? () => setState(() {
+                                selectedUnits =
+                                    ((selectedUnits - currentStep) * 1000).round() /
+                                        1000.0;
+                                if (selectedUnits < 0.5) selectedUnits = 0.5;
+                              })
+                          : null,
+                      icon: const Icon(Icons.remove_rounded),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        formatUnitAmount(selectedUnits),
+                        style: Theme.of(ctx).textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton.outlined(
+                      onPressed: selectedUnits < 100
+                          ? () => setState(() {
+                                selectedUnits =
+                                    ((selectedUnits + currentStep) * 1000).round() /
+                                        1000.0;
+                              })
+                          : null,
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                  ],
+                ),
+                if (selectedMed.isQuantityCourse) ...<Widget>[
+                  const SizedBox(height: 6),
+                  Text(
+                    bn
+                        ? 'এটি যোগ করলে মোট হিসাব থেকে কমে শেষের তারিখ এগিয়ে আসবে।'
+                        : 'This counts against the total supply and pulls the end date earlier.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.of(ctx).tealDark,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showTimePicker(
+                      context: ctx,
+                      initialTime: TimeOfDay(
+                        hour: selectedTime.hour,
+                        minute: selectedTime.minute,
+                      ),
+                    );
+                    if (picked != null) {
+                      setState(
+                        () => selectedTime = TimeOfDayKey(picked.hour, picked.minute),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.schedule_rounded),
+                  label: Text(
+                    bn
+                        ? 'সময়: ${selectedTime.format12h()}'
+                        : 'Time: ${selectedTime.format12h()}',
+                  ),
+                ),
+              ],
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text(l10n.addBtn),
               ),
             ],
-          ),
-          actions: <Widget>[
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(l10n.addBtn),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
 
@@ -365,6 +435,7 @@ class _DayDetailSheetBody extends StatelessWidget {
         medicineId: selectedMed.id,
         date: date,
         time: selectedTime,
+        unitsAmount: selectedUnits,
       );
     }
   }

@@ -40,6 +40,7 @@ class ScheduledDoseInstance {
     this.isShiftedIn = false,
     this.linkedDate,
     this.hasOverrideNote = '',
+    this.unitsAmount,
   });
 
   final Medicine medicine;
@@ -51,6 +52,11 @@ class ScheduledDoseInstance {
   final bool isShiftedIn;
   final DateKey? linkedDate;
   final String hasOverrideNote;
+
+  /// Effective units for this slot (handles final partial dose or custom extra-dose amount).
+  final double? unitsAmount;
+
+  double get effectiveUnits => unitsAmount ?? medicine.unitsPerDose;
 
   String get instanceKey => '${medicine.id}|${date.iso}|${time.iso}';
 

@@ -17,7 +17,7 @@ class BackupEnvelope {
   });
 
   static const String currentFormat = 'com.mondallabs.medicinereminder.medr';
-  static const int currentSchemaVersion = 2;
+  static const int currentSchemaVersion = 3;
   static const String fileExtension = '.medr';
 
   final String format;

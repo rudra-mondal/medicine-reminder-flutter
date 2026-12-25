@@ -34,9 +34,11 @@ abstract final class AppDatabase {
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         await db.transaction((txn) async {
-          // Non-destructive step-by-step migration runner for future versions.
+          // Non-destructive step-by-step migration runner.
           if (oldVersion < 1) {
             await DbSchema.createAll(txn);
+          } else if (oldVersion < 2) {
+            await DbSchema.migrateV1ToV2(txn);
           }
         });
       },

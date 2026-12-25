@@ -1,7 +1,7 @@
 /// Versioned SQLite DDL statements and integrity constraints.
 abstract final class DbSchema {
   static const String databaseName = 'medicine_reminder.db';
-  static const int currentVersion = 1;
+  static const int currentVersion = 2;
 
   static const String createMedicines = '''
 CREATE TABLE IF NOT EXISTS medicines (
@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS medicines (
   anchor_date TEXT NOT NULL,
   start_date TEXT NOT NULL,
   end_date TEXT CHECK (end_date IS NULL OR end_date >= start_date),
+  end_mode TEXT NOT NULL DEFAULT 'never' CHECK (end_mode IN ('never','date','quantity')),
+  total_quantity REAL CHECK (total_quantity IS NULL OR total_quantity > 0),
+  units_per_dose REAL NOT NULL DEFAULT 1.0 CHECK (units_per_dose > 0),
   is_paused INTEGER NOT NULL DEFAULT 0 CHECK (is_paused IN (0,1)),
   paused_from TEXT,
   dose_times_json TEXT NOT NULL,
@@ -46,6 +49,7 @@ CREATE TABLE IF NOT EXISTS day_overrides (
   override_type TEXT NOT NULL CHECK (override_type IN ('skipDay','extraDose','shiftOut','shiftIn')),
   paired_override_id TEXT,
   linked_date TEXT,
+  units_amount REAL CHECK (units_amount IS NULL OR units_amount > 0),
   note TEXT NOT NULL DEFAULT '',
   created_at_ms INTEGER NOT NULL,
   FOREIGN KEY (medicine_id) REFERENCES medicines(id) ON DELETE CASCADE
@@ -92,6 +96,25 @@ CREATE TABLE IF NOT EXISTS processed_native_actions (
     'CREATE INDEX IF NOT EXISTS idx_logs_med ON dose_logs(medicine_id);',
     'CREATE INDEX IF NOT EXISTS idx_processed_ts ON processed_native_actions(processed_at_ms);',
   ];
+
+  static Future<void> migrateV1ToV2(dynamic db) async {
+    await db.execute(
+      "ALTER TABLE medicines ADD COLUMN end_mode TEXT NOT NULL DEFAULT 'never' CHECK (end_mode IN ('never','date','quantity'));",
+    );
+    await db.execute(
+      'ALTER TABLE medicines ADD COLUMN total_quantity REAL CHECK (total_quantity IS NULL OR total_quantity > 0);',
+    );
+    await db.execute(
+      'ALTER TABLE medicines ADD COLUMN units_per_dose REAL NOT NULL DEFAULT 1.0 CHECK (units_per_dose > 0);',
+    );
+    await db.execute(
+      'ALTER TABLE day_overrides ADD COLUMN units_amount REAL CHECK (units_amount IS NULL OR units_amount > 0);',
+    );
+    // Preserve intent for any v1 medicine that already had a fixed end_date.
+    await db.execute(
+      "UPDATE medicines SET end_mode = 'date' WHERE end_date IS NOT NULL;",
+    );
+  }
 
   static Future<void> createAll(dynamic db) async {
     await db.execute(createMedicines);
