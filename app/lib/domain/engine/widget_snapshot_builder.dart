@@ -95,23 +95,38 @@ abstract final class WidgetSnapshotBuilder {
   static Map<String, Object?> _encodeDose(
     ScheduledDoseInstance d,
     AppL10n l10n,
-  ) =>
-      <String, Object?>{
-        'medicineId': d.medicine.id,
-        'medicineName': d.medicine.name,
-        'dosageLabel': d.medicine.dosageLabel,
-        'mealLabel': l10n.mealLabel(
-          d.medicine.mealTiming,
-          custom: d.medicine.mealTimingCustom,
-        ),
-        'colorHex': d.medicine.colorHex,
-        'dateIso': d.date.iso,
-        'timeIso': d.time.iso,
-        'timeLabel': d.time.format12h(),
-        'state': d.state.name,
-        'isTaken': d.isTaken,
-        'isSkipped': d.isSkipped,
-        'snoozeMinutes': d.medicine.alertPolicy.snoozeMinutes,
-        'takenAtMs': d.log?.status == DoseLogStatus.taken ? d.log!.actionAtMs : null,
-      };
+  ) {
+    final unitText =
+        '${formatUnitAmount(d.effectiveUnits)} ${l10n.unitLabel(d.medicine.effectiveUnitType)}';
+    final mealOrInstr = d.medicine.pillShape.isOral
+        ? l10n.mealLabel(
+            d.effectiveMealTiming,
+            custom: d.effectiveMealTimingCustom,
+            bela: d.effectiveBela,
+          )
+        : (d.instruction.isNotEmpty
+            ? d.instruction
+            : l10n.belaLabel(d.effectiveBela));
+    return <String, Object?>{
+      'medicineId': d.medicine.id,
+      'medicineName': d.medicine.name,
+      'dosageLabel':
+          d.medicine.dosageLabel.isNotEmpty ? d.medicine.dosageLabel : unitText,
+      'mealLabel': mealOrInstr,
+      'bela': d.effectiveBela.name,
+      'reminderEnabled': d.reminderEnabled,
+      'colorHex': d.medicine.colorHex,
+      'dateIso': d.date.iso,
+      'timeIso': d.time.iso,
+      'timeLabel': d.reminderEnabled
+          ? d.time.format12h()
+          : l10n.belaLabel(d.effectiveBela),
+      'state': d.state.name,
+      'isTaken': d.isTaken,
+      'isSkipped': d.isSkipped,
+      'snoozeMinutes': d.medicine.alertPolicy.snoozeMinutes,
+      'takenAtMs':
+          d.log?.status == DoseLogStatus.taken ? d.log!.actionAtMs : null,
+    };
+  }
 }

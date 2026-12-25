@@ -41,6 +41,14 @@ class ScheduledDoseInstance {
     this.linkedDate,
     this.hasOverrideNote = '',
     this.unitsAmount,
+    this.bela,
+    this.reminderEnabled = true,
+    this.mealTiming,
+    this.mealTimingCustom,
+    this.mealOffsetMinutes = 0,
+    this.instruction = '',
+    this.phaseIndex,
+    this.phaseCount,
   });
 
   final Medicine medicine;
@@ -53,10 +61,25 @@ class ScheduledDoseInstance {
   final DateKey? linkedDate;
   final String hasOverrideNote;
 
-  /// Effective units for this slot (handles final partial dose or custom extra-dose amount).
+  /// Effective units for this slot (handles per-bela dosage, final partial dose, or extra-dose amount).
   final double? unitsAmount;
+  final Bela? bela;
+  final bool reminderEnabled;
+  final MealTiming? mealTiming;
+  final String? mealTimingCustom;
+  final int mealOffsetMinutes;
+  final String instruction;
+  final int? phaseIndex;
+  final int? phaseCount;
+
+  Bela get effectiveBela => bela ?? Bela.inferFromTime(time);
 
   double get effectiveUnits => unitsAmount ?? medicine.unitsPerDose;
+
+  MealTiming get effectiveMealTiming => mealTiming ?? medicine.mealTiming;
+
+  String get effectiveMealTimingCustom =>
+      mealTimingCustom ?? medicine.mealTimingCustom;
 
   String get instanceKey => '${medicine.id}|${date.iso}|${time.iso}';
 

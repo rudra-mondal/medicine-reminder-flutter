@@ -290,13 +290,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('ওষুধের তথ্য'), findsOneWidget);
-      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+      expect(find.textContaining('ধাপ 1/5'), findsOneWidget);
+      expect(find.text('এটি কী ধরনের ওষুধ?'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'ভিটামিন');
+      await tester.tap(find.text('পরের ধাপ'));
       await tester.pumpAndSettle();
-      expect(find.text('খাওয়ার নিয়ম'), findsOneWidget);
-      await tester.drag(find.byType(ListView).first, const Offset(0, -900));
-      await tester.pumpAndSettle();
-      expect(find.text('রিমাইন্ডার অ্যালার্ট'), findsOneWidget);
+      expect(find.textContaining('ধাপ 2/5'), findsOneWidget);
     });
 
     testWidgets('দিন পর পর counter shows gap days (1 = alternate day) without colliding with প্রতিদিন', (tester) async {
@@ -316,19 +315,23 @@ void main() {
       );
       await ctrl.initialize();
 
-      // Default new editor: everyNDays with intervalDays=2 -> displays "1 দিন পর পর" & counter "1".
       await tester.pumpWidget(
         MaterialApp(
-          home: MedicineEditorScreen(controller: ctrl, isNew: true),
+          home: MedicineEditorScreen(
+            key: const ValueKey<String>('gap-test'),
+            controller: ctrl,
+            isNew: false,
+            initialMedicine: _med().copyWith(intervalDays: 2),
+          ),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView).first, const Offset(0, -520));
+      // Jump straight to Step 2 (editing existing medicine allows tapping any step pill).
+      await tester.enterText(find.byType(TextField).first, 'ভিটামিন');
+      await tester.tap(find.text('পরের ধাপ'));
       await tester.pumpAndSettle();
 
       expect(find.text('1 দিন পর পর'), findsWidgets);
-      expect(find.text('1'), findsWidgets);
-      // Tapping '+' changes gap to 2 (stride 3 -> "2 দিন পর পর").
       final addBtn = find.byIcon(Icons.add_rounded).first;
       await tester.tap(addBtn);
       await tester.pumpAndSettle();
@@ -346,12 +349,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView).first, const Offset(0, -520));
+      await tester.tap(find.text('পরের ধাপ'));
       await tester.pumpAndSettle();
-      final seg = tester.widget<SegmentedButton<RecurrenceType>>(
-        find.byType(SegmentedButton<RecurrenceType>),
+      final dailyChip = tester.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, 'প্রতিদিন'),
       );
-      expect(seg.selected, <RecurrenceType>{RecurrenceType.daily});
+      expect(dailyChip.selected, isTrue);
     });
   });
 }

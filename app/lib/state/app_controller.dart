@@ -176,6 +176,37 @@ class AppController extends ChangeNotifier {
 
     if (result.logsToUpsert.isNotEmpty) {
       await repository.upsertLogsBatch(result.logsToUpsert);
+      // Adjust stock counters for newly taken doses reconciled from widgets/notifications.
+      for (final log in result.logsToUpsert) {
+        final med = medsById[log.medicineId];
+        if (med == null || med.stockOnHand == null) continue;
+        final prev = existingLogs[log.instanceKey];
+        final wasTaken = prev?.status == DoseLogStatus.taken;
+        final isTaken = log.status == DoseLogStatus.taken;
+        final units = log.unitsTaken ??
+            med.effectiveSlots
+                .where((s) => s.time == log.scheduledTime)
+                .firstOrNull
+                ?.units ??
+            med.unitsPerDose;
+        if (!wasTaken && isTaken) {
+          final next = ((med.stockOnHand! - units) * 1000).round() / 1000.0;
+          final updatedMed = med.copyWith(
+            stockOnHand: next < 0 ? 0.0 : next,
+            updatedAtMs: clock.nowMs(),
+          );
+          medsById[med.id] = updatedMed;
+          await repository.upsertMedicine(updatedMed);
+        } else if (wasTaken && !isTaken) {
+          final next = ((med.stockOnHand! + (prev?.unitsTaken ?? units)) * 1000).round() / 1000.0;
+          final updatedMed = med.copyWith(
+            stockOnHand: next,
+            updatedAtMs: clock.nowMs(),
+          );
+          medsById[med.id] = updatedMed;
+          await repository.upsertMedicine(updatedMed);
+        }
+      }
     }
     if (result.processedActionIds.isNotEmpty) {
       await repository.markNativeActionsProcessed(
@@ -375,6 +406,7 @@ class AppController extends ChangeNotifier {
     required DoseLogStatus status,
     required DoseActionSource source,
     int? snoozeMinutes,
+    double? unitsTaken,
     String note = '',
   }) async {
     final prev = await repository.getLogForInstance(medicine.id, date, time.iso);
@@ -382,6 +414,12 @@ class AppController extends ChangeNotifier {
     final snoozeUntil = status == DoseLogStatus.snoozed
         ? nowMs + (snoozeMinutes ?? medicine.alertPolicy.snoozeMinutes) * 60000
         : null;
+    final resolvedUnits = unitsTaken ??
+        medicine.effectiveSlots
+            .where((s) => s.time == time)
+            .firstOrNull
+            ?.units ??
+        medicine.unitsPerDose;
 
     final updated = DoseLog(
       id: prev?.id ?? IdGenerator.uuidV4(),
@@ -391,6 +429,7 @@ class AppController extends ChangeNotifier {
       status: status,
       actionAtMs: nowMs,
       snoozeUntilMs: snoozeUntil,
+      unitsTaken: status == DoseLogStatus.taken ? resolvedUnits : null,
       source: source,
       clientActionId: IdGenerator.uuidV4(),
       revision: (prev?.revision ?? 0) + 1,
@@ -398,6 +437,29 @@ class AppController extends ChangeNotifier {
     );
 
     await repository.upsertLog(updated);
+
+    // Keep orthogonal pharmacy stock counter synced atomically when enabled.
+    final freshMed = await repository.getMedicineById(medicine.id) ?? medicine;
+    if (freshMed.stockOnHand != null) {
+      final wasTaken = prev?.status == DoseLogStatus.taken;
+      final isTaken = status == DoseLogStatus.taken;
+      var delta = 0.0;
+      if (!wasTaken && isTaken) {
+        delta = -resolvedUnits;
+      } else if (wasTaken && !isTaken) {
+        delta = prev?.unitsTaken ?? resolvedUnits;
+      }
+      if (delta != 0.0) {
+        final nextStock = ((freshMed.stockOnHand! + delta) * 1000).round() / 1000.0;
+        await repository.upsertMedicine(
+          freshMed.copyWith(
+            stockOnHand: nextStock < 0 ? 0.0 : nextStock,
+            updatedAtMs: nowMs,
+          ),
+        );
+      }
+    }
+
     if (status == DoseLogStatus.taken || status == DoseLogStatus.skipped) {
       await _alarmCoordinator.cancelDose(
         medicineId: medicine.id,
@@ -407,6 +469,16 @@ class AppController extends ChangeNotifier {
     }
     await _afterMutation();
     return prev;
+  }
+
+  Future<void> restockMedicine(Medicine medicine, double addUnits) async {
+    if (addUnits <= 0) return;
+    final current = medicine.stockOnHand ?? 0.0;
+    final nextStock = ((current + addUnits) * 1000).round() / 1000.0;
+    await repository.upsertMedicine(
+      medicine.copyWith(stockOnHand: nextStock, updatedAtMs: clock.nowMs()),
+    );
+    await _afterMutation();
   }
 
   Future<void> undoDose({

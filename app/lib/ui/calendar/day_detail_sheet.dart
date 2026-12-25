@@ -546,7 +546,11 @@ class _CalendarDoseRow extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     Text(
-                      '${dose.time.format12h()} • ${l10n.mealLabel(dose.medicine.mealTiming, custom: dose.medicine.mealTimingCustom)}',
+                      '${l10n.belaLabel(dose.effectiveBela)}'
+                      '${dose.reminderEnabled ? ' (${dose.time.format12h()})' : ''} • '
+                      '${formatUnitAmount(dose.effectiveUnits)} ${l10n.unitLabel(dose.medicine.effectiveUnitType)} • '
+                      '${dose.medicine.pillShape.isOral ? l10n.mealLabel(dose.effectiveMealTiming, custom: dose.effectiveMealTimingCustom, bela: dose.effectiveBela) : (dose.instruction.isNotEmpty ? dose.instruction : l10n.pillShapeLabel(dose.medicine.pillShape))}'
+                      '${dose.phaseIndex != null && dose.phaseCount != null ? ' • ${l10n.isBangla ? 'ধাপ ${dose.phaseIndex! + 1}/${dose.phaseCount}' : 'Step ${dose.phaseIndex! + 1}/${dose.phaseCount}'}' : ''}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],

@@ -40,6 +40,7 @@ class DoseLog {
     required this.status,
     required this.actionAtMs,
     this.snoozeUntilMs,
+    this.unitsTaken,
     this.source = DoseActionSource.app,
     this.clientActionId,
     this.revision = 1,
@@ -53,6 +54,7 @@ class DoseLog {
   final DoseLogStatus status;
   final int actionAtMs;
   final int? snoozeUntilMs;
+  final double? unitsTaken;
   final DoseActionSource source;
   final String? clientActionId;
   final int revision;
@@ -66,6 +68,7 @@ class DoseLog {
     int? actionAtMs,
     int? snoozeUntilMs,
     bool clearSnooze = false,
+    double? unitsTaken,
     DoseActionSource? source,
     String? clientActionId,
     int? revision,
@@ -79,6 +82,7 @@ class DoseLog {
       status: status ?? this.status,
       actionAtMs: actionAtMs ?? this.actionAtMs,
       snoozeUntilMs: clearSnooze ? null : (snoozeUntilMs ?? this.snoozeUntilMs),
+      unitsTaken: unitsTaken ?? this.unitsTaken,
       source: source ?? this.source,
       clientActionId: clientActionId ?? this.clientActionId,
       revision: revision ?? this.revision,
@@ -94,6 +98,7 @@ class DoseLog {
         'status': status.name,
         'actionAtMs': actionAtMs,
         'snoozeUntilMs': snoozeUntilMs,
+        'unitsTaken': unitsTaken,
         'source': source.name,
         'clientActionId': clientActionId,
         'revision': revision,
@@ -108,6 +113,7 @@ class DoseLog {
         status: DoseLogStatus.fromStorage(json['status']?.toString()),
         actionAtMs: (json['actionAtMs'] as num?)?.toInt() ?? 0,
         snoozeUntilMs: (json['snoozeUntilMs'] as num?)?.toInt(),
+        unitsTaken: (json['unitsTaken'] as num?)?.toDouble(),
         source: DoseActionSource.fromStorage(json['source']?.toString()),
         clientActionId: json['clientActionId'] as String?,
         revision: (json['revision'] as num?)?.toInt() ?? 1,

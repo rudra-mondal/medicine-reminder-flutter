@@ -4,7 +4,7 @@ import '../../core/time/date_key.dart';
 import '../../core/time/time_of_day_key.dart';
 import '../../domain/models/medicine.dart';
 
-/// Quick-start templates shown on the empty state (zero pre-seeded junk data).
+/// Empty-state draft pre-configured for alternating days (no auto-seeded junk medicines).
 abstract final class MedicineTemplates {
   static Medicine everyOtherDayDraft({
     required DateKey today,
@@ -16,7 +16,8 @@ abstract final class MedicineTemplates {
     return Medicine(
       id: IdGenerator.uuidV4(),
       name: '',
-      dosageLabel: '1 tablet',
+      dosageLabel: '',
+      unitType: UnitType.capsule,
       mealTiming: MealTiming.afterBreakfast,
       pillShape: PillShape.capsule,
       colorHex: AppColors.medicinePalette.first,
@@ -24,7 +25,16 @@ abstract final class MedicineTemplates {
       intervalDays: 2,
       anchorDate: today,
       startDate: today,
-      doseTimes: <TimeOfDayKey>[TimeOfDayKey(9, 0)],
+      doseTimes: <TimeOfDayKey>[Bela.morning.defaultAlarmTime],
+      doseSlots: <DoseSlotConfig>[
+        DoseSlotConfig(
+          bela: Bela.morning,
+          time: Bela.morning.defaultAlarmTime,
+          reminderEnabled: true,
+          units: 1.0,
+          mealTiming: MealTiming.afterBreakfast,
+        ),
+      ],
       alertPolicy: AlertPolicy(
         notifyStandard: true,
         notifyFullScreen: true,

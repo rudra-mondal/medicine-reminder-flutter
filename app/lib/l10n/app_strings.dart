@@ -153,6 +153,11 @@ class AppL10n {
 
   // Cadence descriptions (gapDays = intervalDays - 1 so "1 দিন পর পর" matches 1 rest day)
   String cadenceLabel(Medicine m) {
+    if (m.hasPhases) {
+      return isBangla
+          ? '${m.phases!.length} ধাপের নিয়ম'
+          : '${m.phases!.length}-step taper';
+    }
     return switch (m.recurrenceType) {
       RecurrenceType.daily => isBangla ? 'প্রতিদিন' : 'Every day',
       RecurrenceType.everyNDays when m.intervalDays <= 1 =>
@@ -163,8 +168,53 @@ class AppL10n {
           ? '${m.intervalDays - 1} দিন পর পর'
           : 'Every ${m.intervalDays} days',
       RecurrenceType.specificWeekdays => _weekdaysLabel(m.weekdaysMask),
+      RecurrenceType.cycleOnOff => isBangla
+          ? '${m.cycleOnDays ?? 21} দিন খাবেন, ${m.cycleOffDays ?? 7} দিন বিরতি'
+          : '${m.cycleOnDays ?? 21}d on / ${m.cycleOffDays ?? 7}d off',
+      RecurrenceType.monthlyDays => (m.monthlyDays == null || m.monthlyDays!.isEmpty)
+          ? (isBangla ? 'মাসে নির্ধারিত দিন' : 'Monthly')
+          : (isBangla
+              ? 'প্রতি মাসের ${(List<int>.of(m.monthlyDays!)..sort()).join(', ')} তারিখ'
+              : 'Monthly on ${(List<int>.of(m.monthlyDays!)..sort()).join(', ')}'),
     };
   }
+
+  /// Semantic daily slot labels ("বেলা"): ONLY Morning, Noon, Night (no বিকাল).
+  String belaLabel(Bela b) => switch (b) {
+        Bela.morning => isBangla ? 'সকাল' : 'Morning',
+        Bela.noon => isBangla ? 'দুপুর' : 'Noon',
+        Bela.night => isBangla ? 'রাত' : 'Night',
+        Bela.custom => isBangla ? 'অন্য সময়' : 'Other',
+      };
+
+  /// Typed physical unit labels localized cleanly.
+  String unitLabel(UnitType u) => switch (u) {
+        UnitType.tablet => isBangla ? 'টা' : 'tablet',
+        UnitType.capsule => isBangla ? 'ক্যাপসুল' : 'capsule',
+        UnitType.ml => 'ml',
+        UnitType.drops => isBangla ? 'ফোঁটা' : 'drops',
+        UnitType.tsp => isBangla ? 'চা চামচ' : 'tsp',
+        UnitType.tbsp => isBangla ? 'টেবিল চামচ' : 'tbsp',
+        UnitType.puff => isBangla ? 'পাফ' : 'puff',
+        UnitType.injection => isBangla ? 'ইনজেকশন' : 'injection',
+        UnitType.sachet => isBangla ? 'প্যাকেট' : 'sachet',
+        UnitType.iu => 'IU',
+        UnitType.piece => isBangla ? 'টি' : 'pcs',
+      };
+
+  /// Context-aware non-oral instructions based on medicine type.
+  List<String> instructionsForShape(PillShape s) => switch (s) {
+        PillShape.drops => isBangla
+            ? const <String>['ডান চোখে', 'বাম চোখে', 'দুই চোখে', 'কানে', 'নাকে']
+            : const <String>['Right eye', 'Left eye', 'Both eyes', 'Ear', 'Nose'],
+        PillShape.inhaler => isBangla
+            ? const <String>['সাধারণ ব্যবহার', 'ব্যবহারের পর কুলি করুন', 'ঘুমানোর আগে']
+            : const <String>['Regular use', 'Rinse mouth after', 'Before bed'],
+        PillShape.injection => isBangla
+            ? const <String>['খাবারের আগে', 'খাবারের পরে', 'ঘুমানোর আগে', 'যেকোনো সময়']
+            : const <String>['Before meal', 'After meal', 'Before bed', 'Anytime'],
+        _ => const <String>[],
+      };
 
   String _weekdaysLabel(int mask) {
     if (mask == WeekdayMask.all) return isBangla ? 'প্রতিদিন' : 'Every day';
@@ -185,13 +235,16 @@ class AppL10n {
     return out.join(', ');
   }
 
-  // Meal timings
-  String mealLabel(MealTiming t, {String custom = ''}) {
+  // Meal timings (auto-adapts neutral beforeMeal/afterMeal per bela when provided)
+  String mealLabel(MealTiming t, {String custom = '', Bela? bela}) {
     if (t == MealTiming.custom && custom.isNotEmpty) return custom;
-    if (!isBangla) return t.label;
-    return switch (t) {
+    final resolved = bela != null ? t.adaptForDisplay(bela) : t;
+    if (!isBangla) return resolved.label;
+    return switch (resolved) {
       MealTiming.anytime => 'যেকোনো সময়',
       MealTiming.emptyStomach => 'খালি পেটে',
+      MealTiming.beforeMeal => 'খাবারের আগে',
+      MealTiming.afterMeal => 'খাবারের পরে',
       MealTiming.beforeBreakfast => 'সকালের নাস্তার আগে',
       MealTiming.afterBreakfast => 'সকালের নাস্তার পরে',
       MealTiming.beforeLunch => 'দুপুরের খাবারের আগে',
@@ -245,8 +298,11 @@ class AppL10n {
   String get courseCompleted => isBangla ? 'কোর্স শেষ' : 'Course completed';
   String get archiveAction => isBangla ? 'আর্কাইভ করুন' : 'Archive';
   String get endModeNever => isBangla ? 'চলবে' : 'Ongoing';
+  String get endModeDurationDays => isBangla ? 'কয় দিন' : 'For N days';
   String get endModeDate => isBangla ? 'তারিখ' : 'End date';
   String get endModeQuantity => isBangla ? 'মোট সংখ্যা' : 'Total qty';
+  String get refillSoon => isBangla ? 'ওষুধ শেষ হয়ে আসছে' : 'Refill soon';
+  String get restockAction => isBangla ? 'আরও যোগ করুন' : 'Restock';
   String get moveDay => isBangla ? 'অন্য দিনে নিন' : 'Move day';
   String get skipThisDay => isBangla ? 'এই দিন বাদ' : 'Skip this day';
   String get addExtraDose =>
@@ -484,6 +540,8 @@ abstract final class AppStrings {
   static const editMedicine = 'Edit Medicine';
   static const mealAnytime = 'Anytime';
   static const mealEmptyStomach = 'Empty stomach';
+  static const mealBeforeMeal = 'Before meal';
+  static const mealAfterMeal = 'After meal';
   static const mealBeforeBreakfast = 'Before breakfast';
   static const mealAfterBreakfast = 'After breakfast';
   static const mealBeforeLunch = 'Before lunch';

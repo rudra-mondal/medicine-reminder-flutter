@@ -334,7 +334,7 @@ CREATE TABLE day_overrides (
       ]);
       final svc = BackupService(repository: repo);
       final (bytes, env) = await svc.createMedrArchive(exportedAtMs: 1000);
-      expect(env.schemaVersion, 3);
+      expect(env.schemaVersion, 4);
       final parsed = svc.parseAndVerifyMedr(filename: 'q.medr', archiveBytes: bytes);
       expect(parsed.isOk, isTrue);
       final medOut = parsed.valueOrNull!.payload.medicines.single;
@@ -364,32 +364,37 @@ CREATE TABLE day_overrides (
       await ctrl.initialize();
 
       await tester.pumpWidget(
-        MaterialApp(home: MedicineEditorScreen(controller: ctrl, isNew: true)),
+        MaterialApp(
+          home: MedicineEditorScreen(
+            controller: ctrl,
+            isNew: false,
+            initialMedicine: _qtyMed(),
+          ),
+        ),
       );
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+      await tester.tap(find.text('পরের ধাপ'));
       await tester.pumpAndSettle();
 
       // Single Start Date by default; rhythm anchor is collapsed until toggled!
       final toggleFinder =
           find.textContaining('আগেই শুরু হয়ে থাকলে পরের খাওয়ার দিন দিন');
+      await tester.ensureVisible(toggleFinder);
+      await tester.pumpAndSettle();
       expect(find.textContaining('শুরুর তারিখ:'), findsOneWidget);
       expect(toggleFinder, findsOneWidget);
       expect(find.textContaining('পরের খাওয়ার দিন:'), findsNothing);
 
-      // Expand rhythm anchor cleanly (ensure it sits above the sticky Save bar).
-      await tester.ensureVisible(toggleFinder);
-      await tester.pumpAndSettle();
+      // Expand rhythm anchor cleanly.
       await tester.tap(toggleFinder);
       await tester.pumpAndSettle();
       expect(find.textContaining('পরের খাওয়ার দিন:'), findsOneWidget);
 
-      // Pick "মোট সংখ্যা" (quantity mode) and confirm live projected end date appears.
-      final qtyTab = find.text('মোট সংখ্যা');
-      await tester.ensureVisible(qtyTab);
-      await tester.tap(qtyTab);
+      // Confirm live projected end date appears for "মোট সংখ্যা" (quantity mode).
+      final endPreview = find.textContaining('আনুমানিক শেষ:');
+      await tester.ensureVisible(endPreview);
       await tester.pumpAndSettle();
-      expect(find.textContaining('আনুমানিক শেষ:'), findsOneWidget);
+      expect(endPreview, findsOneWidget);
       expect(find.textContaining('13 জানুয়ারি'), findsOneWidget);
     });
 

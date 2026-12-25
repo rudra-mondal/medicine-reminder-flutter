@@ -198,12 +198,13 @@ class SqliteMedicineRepository implements MedicineRepository {
           '''
 INSERT INTO dose_logs (
   id, medicine_id, scheduled_date, scheduled_time, status,
-  action_at_ms, snooze_until_ms, source, client_action_id, revision, note
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  action_at_ms, snooze_until_ms, units_taken, source, client_action_id, revision, note
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(medicine_id, scheduled_date, scheduled_time) DO UPDATE SET
   status = excluded.status,
   action_at_ms = excluded.action_at_ms,
   snooze_until_ms = excluded.snooze_until_ms,
+  units_taken = excluded.units_taken,
   source = excluded.source,
   client_action_id = excluded.client_action_id,
   revision = excluded.revision,
@@ -218,6 +219,7 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
             log.status.name,
             log.actionAtMs,
             log.snoozeUntilMs,
+            log.unitsTaken,
             log.source.name,
             log.clientActionId,
             log.revision,
@@ -336,6 +338,7 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
             'status': l.status.name,
             'action_at_ms': l.actionAtMs,
             'snooze_until_ms': l.snoozeUntilMs,
+            'units_taken': l.unitsTaken,
             'source': l.source.name,
             'client_action_id': l.clientActionId,
             'revision': l.revision,
@@ -360,6 +363,7 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
         'id': m.id,
         'name': m.name,
         'dosage_label': m.dosageLabel,
+        'unit_type': m.effectiveUnitType.name,
         'meal_timing': m.mealTiming.name,
         'meal_timing_custom': m.mealTimingCustom,
         'notes': m.notes,
@@ -369,15 +373,31 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
         'recurrence_type': m.recurrenceType.name,
         'interval_days': m.intervalDays,
         'weekdays_mask': m.weekdaysMask,
+        'cycle_on_days': m.cycleOnDays,
+        'cycle_off_days': m.cycleOffDays,
+        'monthly_days_json':
+            m.monthlyDays == null ? null : jsonEncode(m.monthlyDays),
+        'clamp_month_end': m.clampMonthEnd ? 1 : 0,
         'anchor_date': m.anchorDate.iso,
         'start_date': m.startDate.iso,
         'end_date': m.endDate?.iso,
         'end_mode': m.effectiveEndMode.name,
+        'duration_days': m.durationDays,
         'total_quantity': m.totalQuantity,
         'units_per_dose': m.unitsPerDose,
         'is_paused': m.isPaused ? 1 : 0,
         'paused_from': m.pausedFrom?.iso,
         'dose_times_json': jsonEncode(m.doseTimes.map((t) => t.iso).toList()),
+        'dose_slots_json': m.doseSlots == null
+            ? null
+            : jsonEncode(m.doseSlots!.map((s) => s.toJson()).toList()),
+        'phases_json': m.phases == null
+            ? null
+            : jsonEncode(m.phases!.map((p) => p.toJson()).toList()),
+        'stock_on_hand': m.stockOnHand,
+        'stock_low_threshold': m.stockLowThreshold,
+        'prescribed_by': m.prescribedBy,
+        'condition_tag': m.conditionTag,
         'notify_standard': m.alertPolicy.notifyStandard ? 1 : 0,
         'notify_full_screen': m.alertPolicy.notifyFullScreen ? 1 : 0,
         'notify_persistent': m.alertPolicy.notifyPersistent ? 1 : 0,
@@ -392,25 +412,90 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
       };
 
   Medicine _medicineFromRow(Map<String, Object?> r) {
-    final decodedTimes = jsonDecode(r['dose_times_json'] as String) as List<Object?>;
+    final pillShape = PillShape.fromStorage(r['pill_shape'] as String?);
+    final decodedTimes =
+        jsonDecode(r['dose_times_json'] as String) as List<Object?>;
     final times = InputValidator.normalizeDoseTimes(
       decodedTimes
           .map((e) => TimeOfDayKey.tryParse(e?.toString()))
           .whereType<TimeOfDayKey>(),
     );
+
+    List<DoseSlotConfig>? slots;
+    final slotsJson = r['dose_slots_json'] as String?;
+    if (slotsJson != null && slotsJson.isNotEmpty) {
+      try {
+        final raw = jsonDecode(slotsJson);
+        if (raw is List) {
+          final parsed = raw
+              .whereType<Map<Object?, Object?>>()
+              .map((e) => DoseSlotConfig.fromJson(e.cast<String, Object?>()))
+              .toList();
+          if (parsed.isNotEmpty) slots = DoseSlotConfig.normalize(parsed);
+        }
+      } on Object {
+        slots = null;
+      }
+    }
+
+    List<SchedulePhase>? phases;
+    final phasesJson = r['phases_json'] as String?;
+    if (phasesJson != null && phasesJson.isNotEmpty) {
+      try {
+        final raw = jsonDecode(phasesJson);
+        if (raw is List) {
+          final parsed = raw
+              .whereType<Map<Object?, Object?>>()
+              .map((e) => SchedulePhase.fromJson(e.cast<String, Object?>()))
+              .toList();
+          if (parsed.isNotEmpty) phases = parsed;
+        }
+      } on Object {
+        phases = null;
+      }
+    }
+
+    List<int>? monthlyDays;
+    final monthlyJson = r['monthly_days_json'] as String?;
+    if (monthlyJson != null && monthlyJson.isNotEmpty) {
+      try {
+        final raw = jsonDecode(monthlyJson);
+        if (raw is List) {
+          final parsed = raw
+              .map((e) => (e as num).toInt())
+              .where((d) => d >= 1 && d <= 31)
+              .toSet()
+              .toList()
+            ..sort();
+          if (parsed.isNotEmpty) monthlyDays = parsed;
+        }
+      } on Object {
+        monthlyDays = null;
+      }
+    }
+
     return Medicine(
       id: r['id'] as String,
       name: r['name'] as String,
       dosageLabel: r['dosage_label'] as String? ?? '',
+      unitType: UnitType.fromStorage(
+        r['unit_type'] as String?,
+        fallbackShape: pillShape,
+      ),
       mealTiming: MealTiming.fromStorage(r['meal_timing'] as String?),
       mealTimingCustom: r['meal_timing_custom'] as String? ?? '',
       notes: r['notes'] as String? ?? '',
-      pillShape: PillShape.fromStorage(r['pill_shape'] as String?),
+      pillShape: pillShape,
       colorHex: (r['color_hex'] as num).toInt(),
       photoRelPath: r['photo_rel_path'] as String?,
-      recurrenceType: RecurrenceType.fromStorage(r['recurrence_type'] as String?),
+      recurrenceType:
+          RecurrenceType.fromStorage(r['recurrence_type'] as String?),
       intervalDays: (r['interval_days'] as num).toInt(),
       weekdaysMask: (r['weekdays_mask'] as num).toInt(),
+      cycleOnDays: (r['cycle_on_days'] as num?)?.toInt(),
+      cycleOffDays: (r['cycle_off_days'] as num?)?.toInt(),
+      monthlyDays: monthlyDays,
+      clampMonthEnd: ((r['clamp_month_end'] as num?)?.toInt() ?? 1) == 1,
       anchorDate: DateKey.parse(r['anchor_date'] as String),
       startDate: DateKey.parse(r['start_date'] as String),
       endDate: DateKey.tryParse(r['end_date'] as String?),
@@ -418,13 +503,22 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
         r['end_mode'] as String?,
         hasEndDate: r['end_date'] != null,
       ),
+      durationDays: (r['duration_days'] as num?)?.toInt(),
       totalQuantity: (r['total_quantity'] as num?)?.toDouble(),
       unitsPerDose: ((r['units_per_dose'] as num?)?.toDouble() ?? 1.0) > 0
           ? ((r['units_per_dose'] as num?)?.toDouble() ?? 1.0)
           : 1.0,
       isPaused: (r['is_paused'] as num).toInt() == 1,
       pausedFrom: DateKey.tryParse(r['paused_from'] as String?),
-      doseTimes: times.isEmpty ? <TimeOfDayKey>[TimeOfDayKey(8, 0)] : times,
+      doseTimes: slots != null
+          ? slots.map((s) => s.time).toList()
+          : (times.isEmpty ? <TimeOfDayKey>[TimeOfDayKey(9, 0)] : times),
+      doseSlots: slots,
+      phases: phases,
+      stockOnHand: (r['stock_on_hand'] as num?)?.toDouble(),
+      stockLowThreshold: (r['stock_low_threshold'] as num?)?.toDouble(),
+      prescribedBy: r['prescribed_by'] as String? ?? '',
+      conditionTag: r['condition_tag'] as String? ?? '',
       alertPolicy: AlertPolicy(
         notifyStandard: (r['notify_standard'] as num).toInt() == 1,
         notifyFullScreen: (r['notify_full_screen'] as num).toInt() == 1,
@@ -475,6 +569,7 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
         status: DoseLogStatus.fromStorage(r['status'] as String?),
         actionAtMs: (r['action_at_ms'] as num).toInt(),
         snoozeUntilMs: (r['snooze_until_ms'] as num?)?.toInt(),
+        unitsTaken: (r['units_taken'] as num?)?.toDouble(),
         source: DoseActionSource.fromStorage(r['source'] as String?),
         clientActionId: r['client_action_id'] as String?,
         revision: (r['revision'] as num).toInt(),

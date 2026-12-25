@@ -101,18 +101,27 @@ abstract final class NotificationPlanner {
 
       for (final dose in day.doses) {
         final policy = dose.medicine.alertPolicy;
-        if (!policy.hasAnyAlert) continue;
+        if (!policy.hasAnyAlert || !dose.reminderEnabled) continue;
         if (dose.state == DoseState.taken || dose.state == DoseState.skipped) {
           continue;
         }
 
-        final mealLabel = l10n.mealLabel(
-          dose.medicine.mealTiming,
-          custom: dose.medicine.mealTimingCustom,
-        );
+        final mealLabel = dose.medicine.pillShape.isOral
+            ? l10n.mealLabel(
+                dose.effectiveMealTiming,
+                custom: dose.effectiveMealTimingCustom,
+                bela: dose.effectiveBela,
+              )
+            : (dose.instruction.isNotEmpty
+                ? dose.instruction
+                : l10n.belaLabel(dose.effectiveBela));
+        final unitLabel =
+            '${formatUnitAmount(dose.effectiveUnits)} ${l10n.unitLabel(dose.medicine.effectiveUnitType)}';
         final subtitleParts = <String>[
-          if (dose.medicine.dosageLabel.isNotEmpty) dose.medicine.dosageLabel,
+          unitLabel,
           mealLabel,
+          if (dose.medicine.pillShape.isOral && dose.instruction.isNotEmpty)
+            dose.instruction,
         ];
         final body = subtitleParts.join(' • ');
 
@@ -132,7 +141,7 @@ abstract final class NotificationPlanner {
                 role: NotificationRole.snooze,
                 medicineId: dose.medicine.id,
                 medicineName: dose.medicine.name,
-                dosageLabel: dose.medicine.dosageLabel,
+                dosageLabel: unitLabel,
                 mealLabel: mealLabel,
                 dateIso: dose.date.iso,
                 timeIso: dose.time.iso,
@@ -174,7 +183,7 @@ abstract final class NotificationPlanner {
               role: role,
               medicineId: dose.medicine.id,
               medicineName: dose.medicine.name,
-              dosageLabel: dose.medicine.dosageLabel,
+              dosageLabel: unitLabel,
               mealLabel: mealLabel,
               dateIso: dose.date.iso,
               timeIso: dose.time.iso,
@@ -214,7 +223,7 @@ abstract final class NotificationPlanner {
                 role: NotificationRole.nag,
                 medicineId: dose.medicine.id,
                 medicineName: dose.medicine.name,
-                dosageLabel: dose.medicine.dosageLabel,
+                dosageLabel: unitLabel,
                 mealLabel: mealLabel,
                 dateIso: dose.date.iso,
                 timeIso: dose.time.iso,

@@ -22,24 +22,29 @@ class QuantityCourseProjection {
   final double takenUnits;
   final double remainingUnits;
   final int plannedDosesCount;
-
-  /// Dynamically computed date of the final unit-consuming dose (null if beyond 5-year cap).
   final DateKey? projectedEndDate;
-
-  /// True once logged `taken` units reach or exceed [totalUnits].
   final bool isCompleted;
-
-  /// Maps `"yyyy-MM-dd|HH:mm"` -> effective physical units for every active/skipped/extra slot.
   final Map<String, double> slotUnitsByDateTimeKey;
-
-  /// Furthest date containing any active, skipped, or extra-override slot.
   final DateKey? lastActiveDate;
 
   double? unitsFor(DateKey date, TimeOfDayKey time) =>
       slotUnitsByDateTimeKey['${date.iso}|${time.iso}'];
 }
 
-/// Pure deterministic recurrence, override, quantity-course & dose-state resolution engine.
+/// Active phase metadata for a multi-step tapering medicine on a given date.
+class ActivePhaseInfo {
+  const ActivePhaseInfo({
+    required this.phase,
+    required this.index,
+    required this.count,
+  });
+
+  final SchedulePhase phase;
+  final int index; // 0-based
+  final int count;
+}
+
+/// Pure deterministic recurrence, multi-phase taper, per-bela slot, quantity-course & override engine.
 ///
 /// Immune to DST transitions because all day differences use UTC integer math in [DateKey].
 abstract final class ScheduleEngine {
@@ -47,23 +52,76 @@ abstract final class ScheduleEngine {
   static const int maxQuantityProjectionDays = 1825; // 5-year safety horizon
 
   static int _toMilli(double units) => (units * 1000.0).round();
-
   static double _fromMilli(int milli) => milli / 1000.0;
 
-  /// Returns whether a medicine's base repeating rule matches [date] (ignoring overrides).
-  /// When [ignoreEndDate] is `true`, skips the fixed `endDate` check (used by quantity courses).
+  static int _daysInMonth(int year, int month) => DateTime.utc(year, month + 1, 0).day;
+
+  /// Resolves which taper phase covers [date], or `null` for non-phased / out-of-range dates.
+  static ActivePhaseInfo? activePhaseFor(Medicine medicine, DateKey date) {
+    if (!medicine.hasPhases) return null;
+    if (date.isBefore(medicine.startDate)) return null;
+    final phases = medicine.phases!;
+    var cursor = medicine.startDate;
+    for (var i = 0; i < phases.length; i++) {
+      final p = phases[i];
+      final days = p.durationDays.clamp(1, 365);
+      final end = cursor.addDays(days - 1);
+      if (!date.isBefore(cursor) && !date.isAfter(end)) {
+        return ActivePhaseInfo(phase: p, index: i, count: phases.length);
+      }
+      cursor = end.addDays(1);
+    }
+    return null;
+  }
+
+  static bool _matchesRecurrencePattern({
+    required RecurrenceType type,
+    required int intervalDays,
+    required int weekdaysMask,
+    required int? cycleOnDays,
+    required int? cycleOffDays,
+    required List<int>? monthlyDays,
+    required bool clampMonthEnd,
+    required DateKey anchorDate,
+    required DateKey date,
+  }) {
+    return switch (type) {
+      RecurrenceType.daily => true,
+      RecurrenceType.everyNDays => () {
+          final interval = intervalDays <= 0 ? 1 : intervalDays;
+          final diff = date.daysSince(anchorDate);
+          final mod = ((diff % interval) + interval) % interval;
+          return mod == 0;
+        }(),
+      RecurrenceType.specificWeekdays => WeekdayMask.matches(weekdaysMask, date.weekday),
+      RecurrenceType.cycleOnOff => () {
+          final on = (cycleOnDays ?? 21).clamp(1, 365);
+          final off = (cycleOffDays ?? 7).clamp(1, 365);
+          final period = on + off;
+          final diff = date.daysSince(anchorDate);
+          final pos = ((diff % period) + period) % period;
+          return pos < on;
+        }(),
+      RecurrenceType.monthlyDays => () {
+          if (monthlyDays == null || monthlyDays.isEmpty) return false;
+          final lastDay = _daysInMonth(date.year, date.month);
+          for (final target in monthlyDays) {
+            if (target < 1 || target > 31) continue;
+            final effectiveDay = (clampMonthEnd && target > lastDay) ? lastDay : target;
+            if (date.day == effectiveDay) return true;
+          }
+          return false;
+        }(),
+    };
+  }
+
+  /// Returns whether a medicine's base rule (or active taper phase) matches [date].
   static bool matchesBaseRecurrence(
     Medicine medicine,
     DateKey date, {
     bool ignoreEndDate = false,
   }) {
     if (date.isBefore(medicine.startDate)) return false;
-    if (!ignoreEndDate &&
-        !medicine.isQuantityCourse &&
-        medicine.endDate != null &&
-        date.isAfter(medicine.endDate!)) {
-      return false;
-    }
     if (medicine.deletedAtMs != null) {
       final deletedDate = DateKey.fromDateTime(
         DateTime.fromMillisecondsSinceEpoch(medicine.deletedAtMs!),
@@ -71,20 +129,46 @@ abstract final class ScheduleEngine {
       if (date.isOnOrAfter(deletedDate)) return false;
     }
 
-    return switch (medicine.recurrenceType) {
-      RecurrenceType.daily => true,
-      RecurrenceType.everyNDays => _matchesInterval(medicine, date),
-      RecurrenceType.specificWeekdays =>
-        WeekdayMask.matches(medicine.weekdaysMask, date.weekday),
-    };
+    if (medicine.hasPhases) {
+      final ap = activePhaseFor(medicine, date);
+      if (ap == null) return false;
+      final p = ap.phase;
+      return _matchesRecurrencePattern(
+        type: p.recurrenceType,
+        intervalDays: p.intervalDays,
+        weekdaysMask: p.weekdaysMask,
+        cycleOnDays: null,
+        cycleOffDays: null,
+        monthlyDays: null,
+        clampMonthEnd: true,
+        anchorDate: medicine.startDate,
+        date: date,
+      );
+    }
+
+    if (!ignoreEndDate && !medicine.isQuantityCourse) {
+      final staticEnd = medicine.effectiveStaticEndDate;
+      if (staticEnd != null && date.isAfter(staticEnd)) return false;
+    }
+
+    return _matchesRecurrencePattern(
+      type: medicine.recurrenceType,
+      intervalDays: medicine.intervalDays,
+      weekdaysMask: medicine.weekdaysMask,
+      cycleOnDays: medicine.cycleOnDays,
+      cycleOffDays: medicine.cycleOffDays,
+      monthlyDays: medicine.monthlyDays,
+      clampMonthEnd: medicine.clampMonthEnd,
+      anchorDate: medicine.anchorDate,
+      date: date,
+    );
   }
 
-  static bool _matchesInterval(Medicine medicine, DateKey date) {
-    final interval = medicine.intervalDays <= 0 ? 1 : medicine.intervalDays;
-    final diff = date.daysSince(medicine.anchorDate);
-    // Euclidean modulo handles dates strictly between startDate and a future anchorDate.
-    final mod = ((diff % interval) + interval) % interval;
-    return mod == 0;
+  /// Returns the effective slot configs for [date] (respecting active taper phase if any).
+  static List<DoseSlotConfig> slotsForDate(Medicine medicine, DateKey date) {
+    final ap = activePhaseFor(medicine, date);
+    if (ap != null) return DoseSlotConfig.normalize(ap.phase.slots);
+    return medicine.effectiveSlots;
   }
 
   /// Whether [medicine] is paused on [date].
@@ -94,21 +178,18 @@ abstract final class ScheduleEngine {
     return date.isOnOrAfter(medicine.pausedFrom!);
   }
 
-  /// Computes a live milli-unit-accurate projection for a quantity-based medicine course.
-  ///
-  /// Rules:
-  /// - `extraDose` overrides (even before `startDate`!) consume supply and pull the end date earlier.
-  /// - `skipped` logs & `skipDay` overrides do NOT consume supply, pushing the end date forward.
-  /// - `shiftOut` / `shiftIn` preserve supply 1-for-1 across the moved date.
-  /// - `isCompleted` turns true as soon as logged `taken` units >= `totalQuantity`.
+  /// Live milli-unit-accurate projection for a quantity-based medicine course.
+  /// Handles variable per-bela `units` (`1+0+0.5` = `1.5/day`), extra doses (even before `startDate`),
+  /// skipped doses/days (extend end date!), and fractional final doses.
   static QuantityCourseProjection projectQuantityCourse({
     required Medicine medicine,
     required List<DayOverride> overrides,
     required Map<String, DoseLog> latestLogByKey,
   }) {
     final totalMilli = _toMilli(medicine.totalQuantity ?? 0);
-    final perDoseMilli = _toMilli(medicine.unitsPerDose > 0 ? medicine.unitsPerDose : 1.0);
-    final safePerDoseMilli = perDoseMilli <= 0 ? 1000 : perDoseMilli;
+    final defaultSlotMilli =
+        _toMilli(medicine.unitsPerDose > 0 ? medicine.unitsPerDose : 1.0);
+    final safeDefaultMilli = defaultSlotMilli <= 0 ? 1000 : defaultSlotMilli;
 
     final medOverridesByDate = <DateKey, List<DayOverride>>{};
     DateKey walkStart = medicine.startDate;
@@ -158,11 +239,12 @@ abstract final class ScheduleEngine {
 
       final slotMeta = <TimeOfDayKey, _SlotMeta>{};
       if (!paused && matchesBaseRecurrence(medicine, date, ignoreEndDate: true)) {
-        for (final t in medicine.doseTimes) {
-          slotMeta[t] = const _SlotMeta();
+        for (final s in slotsForDate(medicine, date)) {
+          slotMeta[s.time] = _SlotMeta(config: s, unitsAmount: s.units);
         }
       }
-      if (dayOverrides.any((o) => o.overrideType == DayOverrideType.skipDay && o.timeKey == null)) {
+      if (dayOverrides
+          .any((o) => o.overrideType == DayOverrideType.skipDay && o.timeKey == null)) {
         slotMeta.clear();
       }
       for (final ov in dayOverrides) {
@@ -175,18 +257,19 @@ abstract final class ScheduleEngine {
       for (final ov in dayOverrides) {
         if (ov.overrideType == DayOverrideType.extraDose ||
             ov.overrideType == DayOverrideType.shiftIn) {
-          final t = ov.timeKey ??
-              (medicine.doseTimes.isNotEmpty ? medicine.doseTimes.first : TimeOfDayKey(8, 0));
+          final fallbackSlot = medicine.effectiveSlots.first;
+          final t = ov.timeKey ?? fallbackSlot.time;
           final prev = slotMeta[t];
           slotMeta[t] = _SlotMeta(
+            config: prev?.config,
             isOverrideExtra: ov.overrideType == DayOverrideType.extraDose ||
                 (prev?.isOverrideExtra ?? false),
             isShiftedIn: ov.overrideType == DayOverrideType.shiftIn ||
                 (prev?.isShiftedIn ?? false),
             linkedDate: ov.linkedDate ?? prev?.linkedDate,
             unitsAmount: ov.overrideType == DayOverrideType.extraDose
-                ? (ov.unitsAmount ?? prev?.unitsAmount)
-                : prev?.unitsAmount,
+                ? (ov.unitsAmount ?? prev?.unitsAmount ?? fallbackSlot.units)
+                : (prev?.unitsAmount ?? fallbackSlot.units),
             note: ov.note.isNotEmpty ? ov.note : (prev?.note ?? ''),
           );
         }
@@ -199,9 +282,10 @@ abstract final class ScheduleEngine {
         final logKey = '${medicine.id}|$dtKey';
         final log = latestLogByKey[logKey];
         final isExplicitOverride = meta.isOverrideExtra || meta.isShiftedIn;
-        final desiredMilli = meta.unitsAmount != null && meta.unitsAmount! > 0
-            ? _toMilli(meta.unitsAmount!)
-            : safePerDoseMilli;
+        final desiredUnits = meta.unitsAmount ?? meta.config?.units;
+        final desiredMilli = (desiredUnits != null && desiredUnits > 0)
+            ? _toMilli(desiredUnits)
+            : safeDefaultMilli;
 
         // Skipped slots remain visible (with Undo) and do NOT consume pill supply!
         if (log?.status == DoseLogStatus.skipped) {
@@ -210,11 +294,14 @@ abstract final class ScheduleEngine {
           continue;
         }
 
-        // Taken slots always remain visible & count toward takenUnits.
         if (log?.status == DoseLogStatus.taken) {
-          final allocated = (!isExplicitOverride && remainingMilli > 0 && remainingMilli < desiredMilli)
+          final allocated = (!isExplicitOverride &&
+                  remainingMilli > 0 &&
+                  remainingMilli < desiredMilli)
               ? remainingMilli
-              : desiredMilli;
+              : (log?.unitsTaken != null && log!.unitsTaken! > 0
+                  ? _toMilli(log.unitsTaken!)
+                  : desiredMilli);
           slotUnits[dtKey] = _fromMilli(allocated);
           takenMilli += allocated;
           remainingMilli -= allocated;
@@ -227,13 +314,11 @@ abstract final class ScheduleEngine {
           continue;
         }
 
-        // Pending/upcoming/missed slots: hide normal base slots once supply is exhausted,
-        // while always honoring explicit user-added extra/shifted overrides.
-        if (exhausted && !isExplicitOverride) {
-          continue;
-        }
+        if (exhausted && !isExplicitOverride) continue;
 
-        final allocated = (!isExplicitOverride && remainingMilli > 0 && remainingMilli < desiredMilli)
+        final allocated = (!isExplicitOverride &&
+                remainingMilli > 0 &&
+                remainingMilli < desiredMilli)
             ? remainingMilli
             : desiredMilli;
         slotUnits[dtKey] = _fromMilli(allocated);
@@ -310,15 +395,16 @@ abstract final class ScheduleEngine {
             );
       }
 
+      final staticEnd = med.effectiveStaticEndDate;
       if (!med.isDeleted) {
         final withinCourse = med.isQuantityCourse
             ? (date.isOnOrAfter(med.startDate) && !projection!.isCompleted)
             : (date.isOnOrAfter(med.startDate) &&
-                (med.endDate == null || date.isOnOrBefore(med.endDate!)));
+                (staticEnd == null || date.isOnOrBefore(staticEnd)));
         if (withinCourse) {
           anyActiveMedicine = true;
         } else if (date.isAfter(med.startDate) &&
-            (med.endDate != null || (med.isQuantityCourse && projection!.isCompleted))) {
+            (staticEnd != null || (med.isQuantityCourse && projection!.isCompleted))) {
           // Completed course still exists, just inactive on this date.
         } else {
           anyActiveMedicine = true;
@@ -333,24 +419,20 @@ abstract final class ScheduleEngine {
         anyPaused = true;
       }
 
+      final activePhase = activePhaseFor(med, date);
       final slotMap = <TimeOfDayKey, _SlotMeta>{};
 
-      // Step 1: Base recurrence slots (only if not paused).
       if (!paused && matchesBaseRecurrence(med, date)) {
-        for (final t in med.doseTimes) {
-          slotMap[t] = const _SlotMeta();
+        for (final s in slotsForDate(med, date)) {
+          slotMap[s.time] = _SlotMeta(config: s, unitsAmount: s.units);
         }
       }
 
-      // Step 2: Whole-day skip removes base slots.
       final wholeDaySkip = medOverrides.any(
         (o) => o.overrideType == DayOverrideType.skipDay && o.timeKey == null,
       );
-      if (wholeDaySkip) {
-        slotMap.clear();
-      }
+      if (wholeDaySkip) slotMap.clear();
 
-      // Step 3: Per-slot skips and shifts out.
       for (final ov in medOverrides) {
         if ((ov.overrideType == DayOverrideType.skipDay ||
                 ov.overrideType == DayOverrideType.shiftOut) &&
@@ -359,32 +441,32 @@ abstract final class ScheduleEngine {
         }
       }
 
-      // Step 4: Extra doses and shifts in (deduplicated per timeKey).
       for (final ov in medOverrides) {
         if (ov.overrideType == DayOverrideType.extraDose ||
             ov.overrideType == DayOverrideType.shiftIn) {
-          final time = ov.timeKey ??
-              (med.doseTimes.isNotEmpty ? med.doseTimes.first : TimeOfDayKey(8, 0));
+          final fallbackSlot = med.effectiveSlots.first;
+          final time = ov.timeKey ?? fallbackSlot.time;
           final existing = slotMap[time];
           slotMap[time] = _SlotMeta(
+            config: existing?.config,
             isOverrideExtra: ov.overrideType == DayOverrideType.extraDose ||
                 (existing?.isOverrideExtra ?? false),
             isShiftedIn: ov.overrideType == DayOverrideType.shiftIn ||
                 (existing?.isShiftedIn ?? false),
             linkedDate: ov.linkedDate ?? existing?.linkedDate,
             unitsAmount: ov.overrideType == DayOverrideType.extraDose
-                ? (ov.unitsAmount ?? existing?.unitsAmount)
-                : existing?.unitsAmount,
+                ? (ov.unitsAmount ?? existing?.unitsAmount ?? fallbackSlot.units)
+                : (existing?.unitsAmount ?? fallbackSlot.units),
             note: ov.note.isNotEmpty ? ov.note : (existing?.note ?? ''),
           );
         }
       }
 
-      // Step 5: Filter quantity-based courses & resolve status for each active slot.
       final sortedTimes = slotMap.keys.toList()..sort();
       for (final time in sortedTimes) {
         final meta = slotMap[time]!;
-        double? effectiveUnits = meta.unitsAmount;
+        final cfg = meta.config;
+        double? effectiveUnits = meta.unitsAmount ?? cfg?.units;
         if (projection != null) {
           final projectedUnits = projection.unitsFor(date, time);
           if (projectedUnits == null) continue;
@@ -392,6 +474,7 @@ abstract final class ScheduleEngine {
         }
         final key = '${med.id}|${date.iso}|${time.iso}';
         final log = latestLogByKey[key];
+        final reminderEnabled = cfg?.reminderEnabled ?? med.alertPolicy.hasAnyAlert;
         final state = _resolveDoseState(
           date: date,
           time: time,
@@ -399,6 +482,7 @@ abstract final class ScheduleEngine {
           now: now,
           log: log,
           overdueGraceMinutes: overdueGraceMinutes,
+          reminderEnabled: reminderEnabled,
         );
         instances.add(
           ScheduledDoseInstance(
@@ -412,12 +496,19 @@ abstract final class ScheduleEngine {
             linkedDate: meta.linkedDate,
             hasOverrideNote: meta.note,
             unitsAmount: effectiveUnits,
+            bela: cfg?.bela ?? Bela.inferFromTime(time),
+            reminderEnabled: reminderEnabled,
+            mealTiming: cfg?.mealTiming ?? med.mealTiming,
+            mealTimingCustom: cfg?.mealTimingCustom ?? med.mealTimingCustom,
+            mealOffsetMinutes: cfg?.mealOffsetMinutes ?? 0,
+            instruction: cfg?.instruction ?? '',
+            phaseIndex: activePhase?.index,
+            phaseCount: activePhase?.count,
           ),
         );
       }
     }
 
-    // Sort chronologically by time, then medicine sortOrder, then name.
     instances.sort((a, b) {
       final tc = a.time.compareTo(b.time);
       if (tc != 0) return tc;
@@ -430,8 +521,7 @@ abstract final class ScheduleEngine {
       date: date,
       today: today,
       doses: instances,
-      anyActiveMedicine: anyActiveMedicine ||
-          relevantMeds.any((m) => !m.isDeleted),
+      anyActiveMedicine: anyActiveMedicine || relevantMeds.any((m) => !m.isDeleted),
       anyPaused: anyPaused,
     );
 
@@ -444,7 +534,6 @@ abstract final class ScheduleEngine {
     );
   }
 
-  /// Resolves an inclusive date range efficiently (precomputing quantity projections once).
   static List<DaySummary> resolveRange({
     required DateKey start,
     required DateKey end,
@@ -484,9 +573,6 @@ abstract final class ScheduleEngine {
     });
   }
 
-  /// Indexes the winning latest [DoseLog] per `(medicineId|date|time)` instance key.
-  ///
-  /// Tie-breaker: higher `actionAtMs`, then higher `revision`.
   static Map<String, DoseLog> indexLatestLogs(List<DoseLog> logs) {
     final map = <String, DoseLog>{};
     for (final log in logs) {
@@ -508,6 +594,7 @@ abstract final class ScheduleEngine {
     required DateTime now,
     required DoseLog? log,
     required int overdueGraceMinutes,
+    required bool reminderEnabled,
   }) {
     if (log != null) {
       switch (log.status) {
@@ -528,6 +615,9 @@ abstract final class ScheduleEngine {
 
     if (date.isBefore(today)) return DoseState.missed;
     if (date.isAfter(today)) return DoseState.upcoming;
+
+    // When no alarm/reminder is set for this bela, keep today calm (no scary overdue warning!).
+    if (!reminderEnabled) return DoseState.upcoming;
 
     final slotDt = date.toLocalDateTime(hour: time.hour, minute: time.minute);
     final overdueAt = slotDt.add(Duration(minutes: overdueGraceMinutes));
@@ -569,6 +659,7 @@ abstract final class ScheduleEngine {
 
 class _SlotMeta {
   const _SlotMeta({
+    this.config,
     this.isOverrideExtra = false,
     this.isShiftedIn = false,
     this.linkedDate,
@@ -576,6 +667,7 @@ class _SlotMeta {
     this.note = '',
   });
 
+  final DoseSlotConfig? config;
   final bool isOverrideExtra;
   final bool isShiftedIn;
   final DateKey? linkedDate;

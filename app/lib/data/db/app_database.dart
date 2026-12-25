@@ -19,7 +19,24 @@ abstract final class AppDatabase {
       path,
       version: DbSchema.currentVersion,
       onConfigure: (db) async {
-        await db.execute('PRAGMA foreign_keys = ON;');
+        // Check user_version BEFORE sqflite opens the implicit upgrade transaction.
+        // SQLite silently ignores `PRAGMA foreign_keys = OFF` inside a transaction,
+        // so disabling FKs here is mandatory to prevent `DROP TABLE medicines` from
+        // cascade-deleting `dose_logs` and `day_overrides` during v2->v3 table rebuild.
+        var userVersion = 0;
+        try {
+          final rows = await db.rawQuery('PRAGMA user_version;');
+          if (rows.isNotEmpty) {
+            userVersion = (rows.first.values.first as int?) ?? 0;
+          }
+        } on Object {
+          userVersion = 0;
+        }
+        final needsRebuild =
+            userVersion >= 1 && userVersion < DbSchema.currentVersion;
+        await db.execute(
+          needsRebuild ? 'PRAGMA foreign_keys = OFF;' : 'PRAGMA foreign_keys = ON;',
+        );
         try {
           await db.rawQuery('PRAGMA journal_mode = WAL;');
           await db.execute('PRAGMA synchronous = FULL;');
@@ -33,14 +50,20 @@ abstract final class AppDatabase {
         });
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        await db.transaction((txn) async {
-          // Non-destructive step-by-step migration runner.
-          if (oldVersion < 1) {
-            await DbSchema.createAll(txn);
-          } else if (oldVersion < 2) {
-            await DbSchema.migrateV1ToV2(txn);
+        if (oldVersion < 1) {
+          await DbSchema.createAll(db);
+        } else {
+          if (oldVersion < 2) {
+            await DbSchema.migrateV1ToV2(db);
           }
-        });
+          if (oldVersion < 3) {
+            await DbSchema.migrateV2ToV3(db);
+          }
+        }
+      },
+      onOpen: (db) async {
+        // Always enforce foreign keys once create/upgrade transactions commit.
+        await db.execute('PRAGMA foreign_keys = ON;');
       },
     );
   }

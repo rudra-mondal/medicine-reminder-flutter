@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/date_formatters.dart';
 import '../../domain/models/dose_slot.dart';
+import '../../domain/models/medicine.dart';
 import '../../state/app_controller.dart';
 import '../common/pill_badge.dart';
 
@@ -111,20 +112,35 @@ class DoseActionCard extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: <Widget>[
                         Text(
-                          dose.time.format12h(),
+                          l10n.belaLabel(dose.effectiveBela),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: p.tealDark,
                           ),
                         ),
-                        if (dose.medicine.dosageLabel.isNotEmpty)
-                          Text(
-                            '• ${dose.medicine.dosageLabel}',
-                            style: Theme.of(context).textTheme.bodySmall,
+                        if (dose.reminderEnabled)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Icon(
+                                Icons.alarm_rounded,
+                                size: 13,
+                                color: p.inkMuted,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                dose.time.format12h(),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
                           ),
                         Text(
-                          '• ${l10n.mealLabel(dose.medicine.mealTiming, custom: dose.medicine.mealTimingCustom)}',
+                          '• ${formatUnitAmount(dose.effectiveUnits)} ${l10n.unitLabel(dose.medicine.effectiveUnitType)}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        Text(
+                          '• ${dose.medicine.pillShape.isOral ? l10n.mealLabel(dose.effectiveMealTiming, custom: dose.effectiveMealTimingCustom, bela: dose.effectiveBela) : (dose.instruction.isNotEmpty ? dose.instruction : l10n.pillShapeLabel(dose.medicine.pillShape))}',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ],
@@ -186,6 +202,40 @@ class DoseActionCard extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (dose.phaseIndex != null && dose.phaseCount != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: p.tealSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    l10n.isBangla
+                        ? 'ধাপ ${dose.phaseIndex! + 1}/${dose.phaseCount}'
+                        : 'Step ${dose.phaseIndex! + 1}/${dose.phaseCount}',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: p.tealDark,
+                    ),
+                  ),
+                ),
+              if (dose.medicine.isLowStock)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: p.amberSoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    l10n.refillSoon,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: p.amber,
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 14),
@@ -227,18 +277,21 @@ class DoseActionCard extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: <Widget>[
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: onSnooze,
-                        icon: const Icon(Icons.snooze_rounded, size: 18),
-                        label: Text(
-                          l10n.snoozeMinutes(dose.medicine.alertPolicy.snoozeMinutes),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                    if (dose.reminderEnabled) ...<Widget>[
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: onSnooze,
+                          icon: const Icon(Icons.snooze_rounded, size: 18),
+                          label: Text(
+                            l10n.snoozeMinutes(
+                                dose.medicine.alertPolicy.snoozeMinutes),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(
                       child: HoldToSkipButton(
                         label: l10n.holdToSkip,

@@ -144,10 +144,17 @@ class _MedicineListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = AppColors.of(context);
     final l10n = controller.l10n;
-    final timesLabel =
-        medicine.doseTimes.map((t) => t.format12h()).join(', ');
+    final belaSummary = medicine.effectiveSlots
+        .map((s) => l10n.belaLabel(s.bela))
+        .toSet()
+        .join(', ');
+    final timesLabel = medicine.effectiveSlots
+        .where((s) => s.reminderEnabled)
+        .map((s) => s.time.format12h())
+        .join(', ');
     final qtyProj = controller.projectionForMedicine(medicine);
     final isCompleted = qtyProj?.isCompleted ?? false;
+    final staticEnd = medicine.effectiveStaticEndDate;
 
     return InkWell(
       onTap: () => _showReadOnlyDetails(context),
@@ -212,10 +219,27 @@ class _MedicineListCard extends StatelessWidget {
                   fg: p.tealDark,
                 ),
                 _InfoTag(
-                  label: timesLabel,
+                  label: timesLabel.isNotEmpty ? '$belaSummary • $timesLabel' : belaSummary,
                   bg: p.surfaceMuted,
                   fg: p.inkSecondary,
                 ),
+                if (medicine.effectiveEndMode == CourseEndMode.durationDays &&
+                    staticEnd != null)
+                  _InfoTag(
+                    label: l10n.isBangla
+                        ? '${medicine.durationDays} দিন • শেষ ${staticEnd.day} ${l10n.monthShort(staticEnd.month)}'
+                        : '${medicine.durationDays}d • ends ${staticEnd.day} ${l10n.monthShort(staticEnd.month)}',
+                    bg: p.indigoSoft,
+                    fg: p.indigo,
+                  ),
+                if (medicine.hasStockTracker && medicine.isLowStock)
+                  _InfoTag(
+                    label: l10n.isBangla
+                        ? '${l10n.refillSoon} (${formatUnitAmount(medicine.stockOnHand!)} ${l10n.unitLabel(medicine.effectiveUnitType)})'
+                        : '${l10n.refillSoon} (${formatUnitAmount(medicine.stockOnHand!)} ${l10n.unitLabel(medicine.effectiveUnitType)})',
+                    bg: p.amberSoft,
+                    fg: p.amber,
+                  ),
                 if (medicine.isPaused && !isArchived)
                   _InfoTag(
                     label: l10n.paused,
@@ -323,6 +347,18 @@ class _MedicineListCard extends StatelessWidget {
                       ),
                       label: Text(medicine.isPaused ? l10n.resume : l10n.pause),
                     ),
+                  if (medicine.hasStockTracker && medicine.isLowStock && !isCompleted)
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await controller.restockMedicine(medicine, 30);
+                      },
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      icon: const Icon(Icons.add_box_outlined, size: 17),
+                      label: Text('${l10n.restockAction} +30'),
+                    ),
                   HoldToEditButton(
                     label: l10n.holdToEdit,
                     onUnlocked: onOpenEditor,
@@ -361,6 +397,18 @@ class _MedicineListCard extends StatelessWidget {
               textAlign: TextAlign.center,
               style: Theme.of(ctx).textTheme.bodyLarge,
             ),
+            if (medicine.prescribedBy.isNotEmpty ||
+                medicine.conditionTag.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                [
+                  if (medicine.conditionTag.isNotEmpty) medicine.conditionTag,
+                  if (medicine.prescribedBy.isNotEmpty) medicine.prescribedBy,
+                ].join(' • '),
+                textAlign: TextAlign.center,
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+            ],
             if (medicine.notes.isNotEmpty) ...<Widget>[
               const SizedBox(height: 10),
               Text(
