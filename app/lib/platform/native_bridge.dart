@@ -7,6 +7,7 @@ class SystemHealthStatus {
     required this.notificationsEnabled,
     required this.exactAlarmAllowed,
     required this.batteryUnrestricted,
+    this.fullScreenIntentAllowed = true,
     required this.manufacturer,
     required this.model,
     required this.sdkInt,
@@ -15,6 +16,7 @@ class SystemHealthStatus {
   final bool notificationsEnabled;
   final bool exactAlarmAllowed;
   final bool batteryUnrestricted;
+  final bool fullScreenIntentAllowed;
   final String manufacturer;
   final String model;
   final int sdkInt;
@@ -28,6 +30,7 @@ class SystemHealthStatus {
     notificationsEnabled: true,
     exactAlarmAllowed: true,
     batteryUnrestricted: true,
+    fullScreenIntentAllowed: true,
     manufacturer: 'Android',
     model: 'Device',
     sdkInt: 31,
@@ -229,6 +232,7 @@ class MethodChannelNativeBridge implements NativeBridge {
         notificationsEnabled: res['notificationsEnabled'] == true,
         exactAlarmAllowed: res['exactAlarmAllowed'] == true,
         batteryUnrestricted: res['batteryUnrestricted'] == true,
+        fullScreenIntentAllowed: res['fullScreenIntentAllowed'] != false,
         manufacturer: res['manufacturer']?.toString() ?? 'Android',
         model: res['model']?.toString() ?? 'Device',
         sdkInt: (res['sdkInt'] as num?)?.toInt() ?? 31,

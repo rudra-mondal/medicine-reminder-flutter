@@ -215,9 +215,12 @@ void main() {
       final map = jsonDecode(jsonStr) as Map<String, Object?>;
       expect(map['localeCode'], 'bn');
       final strings = (map['strings']! as Map<Object?, Object?>);
-      expect(strings['takeToday'], 'আজ ওষুধ আছে');
-      expect(strings['restDay'], 'আজকে বিরতি');
+      expect(strings['takeToday'], 'আজ ওষুধ খেতে হবে');
+      expect(strings['restDay'], 'আজ কোনো ওষুধ নেই');
       expect(strings['markTaken'], 'খেয়েছি ✓');
+      expect(strings['notifSnoozeFmt'], '{min} মি. পরে');
+      expect(strings['alarmPreviewHeader'], 'অ্যালার্ম প্রিভিউ');
+      expect(strings['restDayRow'], 'আজ কোনো ওষুধ নেই');
       expect(map['todayDisplay'].toString(), contains('25'));
       expect(jsonStr.length, lessThan(6144));
     });

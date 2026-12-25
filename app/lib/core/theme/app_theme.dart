@@ -157,8 +157,9 @@ abstract final class AppTheme {
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          textStyle: const TextStyle(
-            fontFamily: fontFamily,
+          textStyle: TextStyle(
+            fontFamily: activeFont,
+            fontFamilyFallback: fallbackFonts,
             fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
@@ -170,8 +171,9 @@ abstract final class AppTheme {
           side: const BorderSide(color: AppColors.borderStrong),
           foregroundColor: AppColors.ink,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          textStyle: const TextStyle(
-            fontFamily: fontFamily,
+          textStyle: TextStyle(
+            fontFamily: activeFont,
+            fontFamilyFallback: fallbackFonts,
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -181,8 +183,9 @@ abstract final class AppTheme {
         style: TextButton.styleFrom(
           minimumSize: const Size(48, 44),
           foregroundColor: AppColors.teal,
-          textStyle: const TextStyle(
-            fontFamily: fontFamily,
+          textStyle: TextStyle(
+            fontFamily: activeFont,
+            fontFamilyFallback: fallbackFonts,
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -217,7 +220,8 @@ abstract final class AppTheme {
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontFamily: fontFamily,
+            fontFamily: activeFont,
+            fontFamilyFallback: fallbackFonts,
             fontSize: 12,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? AppColors.tealDark : AppColors.inkMuted,

@@ -90,9 +90,13 @@ class _DoctorReportBodyState extends State<_DoctorReportBody> {
               border: Border.all(color: AppColors.border),
             ),
             child: Text(
-              '${DateFormatters.mediumDate(start)} – ${DateFormatters.mediumDate(end)}\n'
-              'Adherence: ${stats.adherencePercent == null ? 'N/A' : '${stats.adherencePercent}%'}  •  '
-              'Taken: ${stats.takenCount}  •  Missed: ${stats.missedCount}  •  Skipped: ${stats.skippedCount}',
+              l10n.isBangla
+                  ? '${l10n.shortDateWithDay(start)} – ${l10n.shortDateWithDay(end)}\n'
+                      'নিয়মিত খাওয়া: ${stats.adherencePercent == null ? 'প্রযোজ্য নয়' : '${stats.adherencePercent}%'}  •  '
+                      '${l10n.statTaken}: ${stats.takenCount}  •  ${l10n.statMissed}: ${stats.missedCount}  •  ${l10n.statSkipped}: ${stats.skippedCount}'
+                  : '${DateFormatters.mediumDate(start)} – ${DateFormatters.mediumDate(end)}\n'
+                      'Adherence: ${stats.adherencePercent == null ? 'N/A' : '${stats.adherencePercent}%'}  •  '
+                      'Taken: ${stats.takenCount}  •  Missed: ${stats.missedCount}  •  Skipped: ${stats.skippedCount}',
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -116,13 +120,19 @@ class _DoctorReportBodyState extends State<_DoctorReportBody> {
           FilledButton.icon(
             onPressed: _exporting ? null : () => _export(start, end, shareText: true),
             icon: const Icon(Icons.share_rounded),
-            label: Text(_exporting ? 'Generating...' : 'Save & Share Text Summary'),
+            label: Text(
+              _exporting
+                  ? (l10n.isBangla ? 'তৈরি হচ্ছে...' : 'Generating...')
+                  : (l10n.isBangla ? 'টেক্সট রিপোর্ট সেভ ও শেয়ার করুন' : 'Save & Share Text Summary'),
+            ),
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
             onPressed: _exporting ? null : () => _export(start, end, shareText: false),
             icon: const Icon(Icons.table_chart_outlined),
-            label: const Text('Save & Share Spreadsheet (.CSV)'),
+            label: Text(
+              l10n.isBangla ? 'CSV স্প্রেডশিট সেভ ও শেয়ার করুন' : 'Save & Share Spreadsheet (.CSV)',
+            ),
           ),
         ],
       ),
@@ -144,16 +154,16 @@ class _DoctorReportBodyState extends State<_DoctorReportBody> {
       setState(() {
         _statusMessage = shareText
             ? (res.savedTextPath != null
-                ? 'Saved to ${res.savedTextPath}'
-                : 'Ready to share')
+                ? (widget.controller.l10n.isBangla ? 'সেভ হয়েছে: ${res.savedTextPath}' : 'Saved to ${res.savedTextPath}')
+                : (widget.controller.l10n.isBangla ? 'শেয়ার করার জন্য তৈরি' : 'Ready to share'))
             : (res.savedCsvPath != null
-                ? 'Saved to ${res.savedCsvPath}'
-                : 'Ready to share');
+                ? (widget.controller.l10n.isBangla ? 'সেভ হয়েছে: ${res.savedCsvPath}' : 'Saved to ${res.savedCsvPath}')
+                : (widget.controller.l10n.isBangla ? 'শেয়ার করার জন্য তৈরি' : 'Ready to share'));
       });
       await SharePlus.instance.share(
         ShareParams(
           text: shareText ? res.textContent : res.csvContent,
-          subject: 'Medicine Reminder Doctor Summary',
+          subject: widget.controller.l10n.doctorReportTitle,
         ),
       );
     } finally {

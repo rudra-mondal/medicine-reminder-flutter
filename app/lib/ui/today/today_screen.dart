@@ -187,25 +187,8 @@ class TodayScreen extends StatelessWidget {
       source: DoseActionSource.app,
     );
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: _toastDuration,
-          content: Text(controller.l10n.toastSkipped(dose.medicine.name)),
-          action: SnackBarAction(
-            label: controller.l10n.undo,
-            textColor: const Color(0xFF6DD4C8),
-            onPressed: () {
-              controller.undoDose(
-                medicine: dose.medicine,
-                date: dose.date,
-                time: dose.time,
-              );
-            },
-          ),
-        ),
-      );
+    // Brief single-line confirmation only (NO Undo button — Skipped card keeps Undo).
+    _showShortToast(context, controller.l10n.toastSkipped(dose.medicine.name));
   }
 
   Future<void> _handleUndo(

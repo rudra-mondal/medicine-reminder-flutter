@@ -38,10 +38,39 @@ void main() {
       expect(bn.fullDate(d), contains('ডিসেম্বর'));
       expect(bn.remainingDoses(2, 3), contains('2'));
       expect(bn.remainingDoses(2, 3), contains('3'));
-      expect(bn.tomorrowTake(1), 'কালকে 1টি ওষুধ আছে');
-      expect(bn.tomorrowRest(), 'কালকে বিরতি (কোনো ওষুধ নেই)');
+      expect(bn.appName, 'Medicine Reminder');
+      expect(AppL10n.en.appName, 'Medicine Reminder');
+      expect(bn.tomorrowTake(1), 'কালকে 1টি ওষুধ খেতে হবে');
+      expect(bn.tomorrowRest(), 'কালকে কোনো ওষুধ নেই');
+      expect(bn.takenAt('11:51 AM'), '11:51 AM এ খাওয়া হয়েছে');
+      expect(bn.snoozeMinutes(15), '15 মি. পরে');
+      expect(bn.snoozedUntil('11:51 AM'), '11:51 AM এ আবার মনে করানো হবে');
+      expect(bn.snoozed, 'একটু পরে');
+      expect(bn.upcoming, 'এখনো সময় হয়নি');
+      expect(bn.pendingWaiting(1), 'এখনো 1টি ওষুধ খাওয়া হয়নি।');
+      expect(bn.holdToSkip, 'আজকে বাদ দিন');
+      expect(bn.editMedicine, 'এডিট করুন');
+      expect(bn.toastSkipped('CAPSOLE'), 'CAPSOLE বাদ দেওয়া হয়েছে');
+      expect(bn.nativeWidgetStrings()['alarmPreviewHeader'], 'অ্যালার্ম প্রিভিউ');
+      expect(bn.nativeWidgetStrings()['restDayRow'], 'আজ কোনো ওষুধ নেই');
+      expect(bn.nativeWidgetStrings()['notifSnoozeFmt'], '{min} মি. পরে');
       expect(bn.appVersionFooter('1.0.0', '2001'), 'অ্যাপ ভার্সন 1.0.0 (2001)');
       expect(AppL10n.en.appVersionFooter('1.0.0', '2001'), 'App Version 1.0.0 (2001)');
+      final everyOther = Medicine(
+        id: 'gap1',
+        name: 'A',
+        recurrenceType: RecurrenceType.everyNDays,
+        intervalDays: 2,
+        anchorDate: d,
+        startDate: d,
+        doseTimes: <TimeOfDayKey>[TimeOfDayKey(9, 0)],
+        createdAtMs: 1,
+        updatedAtMs: 1,
+      );
+      expect(everyOther.gapDays, 1);
+      expect(bn.cadenceLabel(everyOther), '1 দিন পর পর');
+      expect(bn.cadenceLabel(everyOther.copyWith(intervalDays: 3)), '2 দিন পর পর');
+      expect(bn.cadenceLabel(everyOther.copyWith(intervalDays: 1)), 'প্রতিদিন');
     });
 
     test('all meal timings, pill shapes, weekdays, and week headers localize cleanly', () {

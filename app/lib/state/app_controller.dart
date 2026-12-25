@@ -36,6 +36,7 @@ class AppController extends ChangeNotifier {
     required this.notificationService,
     this.photoStore,
     this.enableAutoBackup = true,
+    this.autoBackupDebounce = const Duration(milliseconds: 1500),
   })  : _alarmCoordinator = AlarmCoordinator(
           bridge: nativeBridge,
           widgetSync: WidgetSyncService(nativeBridge),
@@ -51,6 +52,7 @@ class AppController extends ChangeNotifier {
   final NotificationService notificationService;
   final PhotoStore? photoStore;
   final bool enableAutoBackup;
+  final Duration autoBackupDebounce;
   final BackupService backupService;
   final AlarmCoordinator _alarmCoordinator;
 
@@ -62,8 +64,10 @@ class AppController extends ChangeNotifier {
   AppVersionInfo _appVersion = AppVersionInfo.fallback;
   bool _initialized = false;
   bool _busy = false;
+  bool _disposed = false;
   String? _lastError;
   int _syncRevision = 0;
+  Timer? _autoBackupTimer;
 
   bool get initialized => _initialized;
   bool get busy => _busy;
@@ -84,15 +88,37 @@ class AppController extends ChangeNotifier {
   DateTime get now => clock.now();
   DateKey get today => clock.today();
 
+  @override
+  void dispose() {
+    _disposed = true;
+    _autoBackupTimer?.cancel();
+    _autoBackupTimer = null;
+    super.dispose();
+  }
+
+  void _safeNotify() {
+    if (!_disposed) notifyListeners();
+  }
+
   Future<void> initialize() async {
     _busy = true;
-    notifyListeners();
+    _safeNotify();
     try {
       await notificationService.init();
       await _reloadFromDb();
       await reconcileNativeActions();
       _appVersion = await nativeBridge.getAppVersion();
       await _refreshHealth();
+      // Safely remove only orphaned thumbnails not referenced by any active or archived medicine.
+      if (photoStore != null) {
+        try {
+          await photoStore!.pruneOrphanPhotos(
+            _allMedicines.map((m) => m.photoRelPath),
+          );
+        } on Object {
+          // Non-fatal maintenance.
+        }
+      }
       await _syncPlatform();
       _initialized = true;
       _lastError = null;
@@ -100,7 +126,7 @@ class AppController extends ChangeNotifier {
       _lastError = 'Failed to load data: $e';
     } finally {
       _busy = false;
-      notifyListeners();
+      _safeNotify();
     }
   }
 
@@ -109,8 +135,8 @@ class AppController extends ChangeNotifier {
     if (!_initialized) return;
     await reconcileNativeActions();
     await _refreshHealth();
-    await _syncPlatform();
-    notifyListeners();
+    await _syncPlatformSerialized();
+    _safeNotify();
   }
 
   Future<void> _reloadFromDb() async {
@@ -210,10 +236,90 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  Future<void> saveMedicine(Medicine medicine) async {
+  /// Saves a medicine and returns `true` if today's Taken/Skipped status was migrated
+  /// cleanly across a mid-day dose-time edit (preventing accidental double-dosing!).
+  Future<bool> saveMedicine(Medicine medicine) async {
+    final wasEmpty = activeMedicines.isEmpty;
+    final prev = await repository.getMedicineById(medicine.id);
     final stamped = medicine.copyWith(updatedAtMs: clock.nowMs());
     await repository.upsertMedicine(stamped);
+
+    var migratedTodayLog = false;
+    if (prev != null) {
+      migratedTodayLog = await _preserveTodayLogsOnTimeEdit(prev, stamped);
+    }
+
+    // Request notification permission cleanly on Android 13-16 when adding the first medicine.
+    if (wasEmpty && !_health.notificationsEnabled) {
+      unawaited(notificationService.requestPermissions());
+    }
+
     await _afterMutation();
+    return migratedTodayLog;
+  }
+
+  /// Migrates today's `taken` or `skipped` log when a user edits a dose time in place
+  /// (e.g., `10:26 AM` -> `10:30 AM`), matched strictly 1-to-1 in chronological order.
+  Future<bool> _preserveTodayLogsOnTimeEdit(
+    Medicine prev,
+    Medicine next,
+  ) async {
+    final oldTimes = prev.doseTimes.toSet();
+    final newTimes = next.doseTimes.toSet();
+    final removed = oldTimes.difference(newTimes).toList()..sort();
+    final added = newTimes.difference(oldTimes).toList()..sort();
+    if (removed.isEmpty || removed.length != added.length) return false;
+
+    final toUpsert = <DoseLog>[];
+    for (var i = 0; i < removed.length; i++) {
+      final oldTime = removed[i];
+      final newTime = added[i];
+      final oldLog = await repository.getLogForInstance(prev.id, today, oldTime.iso);
+      if (oldLog == null) continue;
+      if (oldLog.status != DoseLogStatus.taken &&
+          oldLog.status != DoseLogStatus.skipped) {
+        continue;
+      }
+      final existingAtNew =
+          await repository.getLogForInstance(next.id, today, newTime.iso);
+      if (existingAtNew != null && existingAtNew.actionAtMs >= oldLog.actionAtMs) {
+        continue;
+      }
+      toUpsert.add(
+        DoseLog(
+          id: existingAtNew?.id ?? IdGenerator.uuidV4(),
+          medicineId: next.id,
+          scheduledDate: today,
+          scheduledTime: newTime,
+          status: oldLog.status,
+          actionAtMs: oldLog.actionAtMs,
+          source: oldLog.source,
+          clientActionId: IdGenerator.uuidV4(),
+          revision: (existingAtNew?.revision ?? 0) + 1,
+          note: oldLog.note,
+        ),
+      );
+      unawaited(
+        _alarmCoordinator.cancelDose(
+          medicineId: next.id,
+          dateIso: today.iso,
+          timeIso: oldTime.iso,
+        ),
+      );
+      unawaited(
+        _alarmCoordinator.cancelDose(
+          medicineId: next.id,
+          dateIso: today.iso,
+          timeIso: newTime.iso,
+        ),
+      );
+    }
+
+    if (toUpsert.isNotEmpty) {
+      await repository.upsertLogsBatch(toUpsert);
+      return true;
+    }
+    return false;
   }
 
   Future<void> togglePauseMedicine(Medicine medicine) async {
@@ -241,6 +347,15 @@ class AppController extends ChangeNotifier {
   Future<void> hardDeleteMedicine(String medicineId) async {
     await repository.hardDeleteMedicine(medicineId);
     await _afterMutation();
+    if (photoStore != null) {
+      try {
+        await photoStore!.pruneOrphanPhotos(
+          _allMedicines.map((m) => m.photoRelPath),
+        );
+      } on Object {
+        // Non-fatal.
+      }
+    }
   }
 
   Future<DoseLog?> logDoseAction({
@@ -298,7 +413,6 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  /// Skips just this single date (or single slot) without touching the repeating rule.
   Future<void> addSkipDayOverride({
     required String medicineId,
     required DateKey date,
@@ -318,7 +432,6 @@ class AppController extends ChangeNotifier {
     await _afterMutation();
   }
 
-  /// Adds a one-off extra dose on [date] without altering the repeating rule.
   Future<void> addExtraDoseOverride({
     required String medicineId,
     required DateKey date,
@@ -338,7 +451,6 @@ class AppController extends ChangeNotifier {
     await _afterMutation();
   }
 
-  /// Shifts a single dose from [fromDate] to [toDate] via a linked `shiftOut`+`shiftIn` pair.
   Future<void> shiftSingleDose({
     required String medicineId,
     required DateKey fromDate,
@@ -390,18 +502,16 @@ class AppController extends ChangeNotifier {
   Future<void> updateSettings(AppSettings next) async {
     await repository.saveSettings(next);
     _settings = next;
-    notifyListeners();
+    _safeNotify();
     await _syncPlatformSerialized();
-    await _maybeAutoBackup();
+    _scheduleDebouncedAutoBackup();
   }
 
   Future<void> _afterMutation() async {
     await _reloadFromDb();
-    // Notify UI immediately after SQLite commit so taps feel instant (<10 ms)
-    // and Calendar/Today never display stale data while disk/widget sync runs.
-    notifyListeners();
+    _safeNotify();
     await _syncPlatformSerialized();
-    await _maybeAutoBackup();
+    _scheduleDebouncedAutoBackup();
   }
 
   Future<void> _syncPlatformSerialized() async {
@@ -424,8 +534,21 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  /// Writes a rolling backup to `Documents/MedicineReminder/` after changes.
+  void _scheduleDebouncedAutoBackup() {
+    if (!enableAutoBackup || _disposed) return;
+    _autoBackupTimer?.cancel();
+    _autoBackupTimer = Timer(autoBackupDebounce, () {
+      if (_disposed) return;
+      unawaited(
+        exportBackupNow(manualTimestamp: false).catchError((_) => null),
+      );
+    });
+  }
+
+  /// Writes a rolling backup to `Documents/MedicineReminder/` immediately.
   Future<String?> exportBackupNow({bool manualTimestamp = false}) async {
+    _autoBackupTimer?.cancel();
+    _autoBackupTimer = null;
     final nowMs = clock.nowMs();
     final (json, env) = await backupService.createBackupJson(exportedAtMs: nowMs);
     final filename = manualTimestamp
@@ -448,17 +571,9 @@ class AppController extends ChangeNotifier {
       );
       await repository.saveSettings(updated);
       _settings = updated;
+      _safeNotify();
     }
     return saved;
-  }
-
-  Future<void> _maybeAutoBackup() async {
-    if (!enableAutoBackup) return;
-    try {
-      await exportBackupNow(manualTimestamp: false);
-    } on Object {
-      // Never block user interaction if auto-backup fails temporarily.
-    }
   }
 
   Future<AppResult<void>> restoreFromJson(String rawJson) async {
@@ -480,8 +595,8 @@ class AppController extends ChangeNotifier {
         );
         if (applied.isOk) {
           await _reloadFromDb();
-          await _syncPlatform();
-          notifyListeners();
+          _safeNotify();
+          await _syncPlatformSerialized();
         }
         return applied;
       },
@@ -502,6 +617,7 @@ class AppController extends ChangeNotifier {
       logs: _logs,
       now: now,
       filterMedicineId: filterMedicineId,
+      localeCode: _settings.localeCode,
     );
     final csv = ReportExporter.buildCsv(
       start: start,

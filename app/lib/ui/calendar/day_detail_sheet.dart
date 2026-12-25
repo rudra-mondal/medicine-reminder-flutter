@@ -164,7 +164,9 @@ class _DayDetailSheetBody extends StatelessWidget {
                         medicineId: dose.medicine.id,
                         date: date,
                         time: dose.time,
-                        note: 'Skipped just for this date',
+                        note: l10n.isBangla
+                            ? 'শুধু এই তারিখের জন্য বাদ'
+                            : 'Skipped just for this date',
                       );
                     },
                   ),
@@ -173,7 +175,9 @@ class _DayDetailSheetBody extends StatelessWidget {
               if (dayOverrides.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 14),
                 Text(
-                  'One-Day Changes on This Date',
+                  l10n.isBangla
+                      ? 'এই দিনের বিশেষ পরিবর্তন'
+                      : 'One-Day Changes on This Date',
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 const SizedBox(height: 8),
@@ -207,15 +211,19 @@ class _DayDetailSheetBody extends StatelessWidget {
                           onPressed: () async {
                             final ok = await showConfirmDialog(
                               context,
-                              title: 'Remove one-day change?',
-                              message:
-                                  'This restores the normal repeating schedule for this date.',
-                              confirmLabel: 'Remove',
+                              title: l10n.isBangla
+                                  ? 'এই পরিবর্তনটা সরাবেন?'
+                                  : 'Remove one-day change?',
+                              message: l10n.isBangla
+                                  ? 'এটি সরালে এই দিনের স্বাভাবিক নিয়ম ফিরে আসবে।'
+                                  : 'This restores the normal repeating schedule for this date.',
+                              confirmLabel: l10n.isBangla ? 'সরান' : 'Remove',
+                              cancelLabel: l10n.cancel,
                               destructive: true,
                             );
                             if (ok) await controller.removeOverride(ov.id);
                           },
-                          child: const Text('Remove'),
+                          child: Text(l10n.isBangla ? 'সরান' : 'Remove'),
                         ),
                       ],
                     ),
@@ -237,20 +245,28 @@ class _DayDetailSheetBody extends StatelessWidget {
   }
 
   String _describeOverride(DayOverride ov) {
+    final l10n = controller.l10n;
+    final bn = l10n.isBangla;
     final medName = controller.allMedicines
             .where((m) => m.id == ov.medicineId)
             .firstOrNull
             ?.name ??
-        'Medicine';
+        (bn ? 'ওষুধ' : 'Medicine');
     return switch (ov.overrideType) {
-      DayOverrideType.skipDay =>
-        ov.timeKey == null ? '$medName skipped all day' : '$medName (${ov.timeKey!.format12h()}) skipped',
-      DayOverrideType.extraDose =>
-        'Extra dose: $medName at ${ov.timeKey?.format12h() ?? ''}',
-      DayOverrideType.shiftOut =>
-        'Moved $medName out to ${ov.linkedDate != null ? DateFormatters.shortDateWithDay(ov.linkedDate!) : 'another day'}',
-      DayOverrideType.shiftIn =>
-        'Moved $medName here from ${ov.linkedDate != null ? DateFormatters.shortDateWithDay(ov.linkedDate!) : 'another day'}',
+      DayOverrideType.skipDay => ov.timeKey == null
+          ? (bn ? '$medName সারাদিন বাদ' : '$medName skipped all day')
+          : (bn
+              ? '$medName (${ov.timeKey!.format12h()}) বাদ'
+              : '$medName (${ov.timeKey!.format12h()}) skipped'),
+      DayOverrideType.extraDose => bn
+          ? 'বাড়তি ওষুধ: $medName (${ov.timeKey?.format12h() ?? ''})'
+          : 'Extra dose: $medName at ${ov.timeKey?.format12h() ?? ''}',
+      DayOverrideType.shiftOut => bn
+          ? '${ov.linkedDate != null ? '${l10n.shortDateWithDay(ov.linkedDate!)} এ ' : ''}$medName সরানো হয়েছে'
+          : 'Moved $medName out to ${ov.linkedDate != null ? l10n.shortDateWithDay(ov.linkedDate!) : 'another day'}',
+      DayOverrideType.shiftIn => bn
+          ? '${ov.linkedDate != null ? '${l10n.shortDateWithDay(ov.linkedDate!)} থেকে ' : ''}$medName এখানে আনা হয়েছে'
+          : 'Moved $medName here from ${ov.linkedDate != null ? l10n.shortDateWithDay(ov.linkedDate!) : 'another day'}',
     };
   }
 
@@ -264,29 +280,40 @@ class _DayDetailSheetBody extends StatelessWidget {
         : meds.first;
     var selectedTime = selectedMed.doseTimes.first;
 
+    final l10n = controller.l10n;
+    final bn = l10n.isBangla;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
           backgroundColor: AppColors.surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-          title: const Text('Add one-time dose'),
+          title: Text(bn ? 'একবারের বাড়তি ওষুধ' : 'Add one-time dose'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                'Only for ${DateFormatters.shortDateWithDay(date)}. Your repeating schedule stays unchanged.',
+                bn
+                    ? 'শুধু ${l10n.shortDateWithDay(date)} এর জন্য। আপনার নিয়মিত নিয়ম আগের মতোই থাকবে।'
+                    : 'Only for ${l10n.shortDateWithDay(date)}. Your repeating schedule stays unchanged.',
                 style: Theme.of(ctx).textTheme.bodySmall,
               ),
               const SizedBox(height: 14),
               DropdownButtonFormField<Medicine>(
                 initialValue: selectedMed,
-                decoration: const InputDecoration(labelText: 'Medicine'),
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: bn ? 'ওষুধ' : 'Medicine',
+                ),
                 items: meds
                     .map((m) => DropdownMenuItem<Medicine>(
                           value: m,
-                          child: Text(m.name),
+                          child: Text(
+                            m.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ))
                     .toList(),
                 onChanged: (v) {
@@ -310,18 +337,22 @@ class _DayDetailSheetBody extends StatelessWidget {
                   }
                 },
                 icon: const Icon(Icons.schedule_rounded),
-                label: Text('Time: ${selectedTime.format12h()}'),
+                label: Text(
+                  bn
+                      ? 'সময়: ${selectedTime.format12h()}'
+                      : 'Time: ${selectedTime.format12h()}',
+                ),
               ),
             ],
           ),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Add'),
+              child: Text(l10n.addBtn),
             ),
           ],
         ),
@@ -341,12 +372,15 @@ class _DayDetailSheetBody extends StatelessWidget {
     BuildContext context,
     ScheduledDoseInstance dose,
   ) async {
+    final l10n = controller.l10n;
     final targetDate = await showDatePicker(
       context: context,
       initialDate: date.addDays(1).toLocalDateTime(),
       firstDate: controller.today.addDays(-30).toLocalDateTime(),
       lastDate: controller.today.addDays(365).toLocalDateTime(),
-      helpText: 'Move this single dose to:',
+      helpText: l10n.isBangla
+          ? 'কোন তারিখে নিতে চান?'
+          : 'Move this single dose to:',
     );
     if (targetDate == null) return;
     final toKey = DateKey.fromDateTime(targetDate);
@@ -358,7 +392,9 @@ class _DayDetailSheetBody extends StatelessWidget {
       fromTime: dose.time,
       toDate: toKey,
       toTime: dose.time,
-      note: 'Shifted from ${date.iso}',
+      note: l10n.isBangla
+          ? '${l10n.shortDateWithDay(date)} থেকে সরানো হয়েছে'
+          : 'Shifted from ${date.iso}',
     );
   }
 }

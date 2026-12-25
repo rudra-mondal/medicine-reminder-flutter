@@ -78,7 +78,7 @@ class MedicineActionReceiver : BroadcastReceiver() {
                 AlarmSoundService.start(context, title, body, fsIntent)
                 context.startActivity(fsIntent)
             } catch (_: Throwable) {
-                // Fall back to standard high-priority notification with full-screen intent below.
+                // Safe Android 12-16 fallback if background FGS/activity start is restricted.
                 postNotification(
                     context, notifId, AlarmScheduler.CHANNEL_ALARM, title, body,
                     medId, medName, dosage, meal, dateIso, timeIso,
@@ -181,7 +181,13 @@ class MedicineActionReceiver : BroadcastReceiver() {
 
         val strMap = SnapshotStore.readSnapshot(context)?.optJSONObject("strings")
         val takenLabel = strMap?.optString("notifTakenBtn", "MARK TAKEN")?.ifBlank { "MARK TAKEN" } ?: "MARK TAKEN"
-        val snoozePrefix = strMap?.optString("notifSnoozePrefix", "Snooze ")?.ifBlank { "Snooze " } ?: "Snooze "
+        val snoozeFmt = strMap?.optString("notifSnoozeFmt", "")?.ifBlank { "" }
+        val snoozeLabel = if (snoozeFmt != null) {
+            snoozeFmt.replace("{min}", snoozeMin.toString())
+        } else {
+            val snoozePrefix = strMap?.optString("notifSnoozePrefix", "Snooze ") ?: "Snooze "
+            "${snoozePrefix}${snoozeMin}m"
+        }
 
         builder
             .setSmallIcon(R.drawable.ic_stat_pill)
@@ -198,7 +204,7 @@ class MedicineActionReceiver : BroadcastReceiver() {
                 Notification.Action.Builder(null, takenLabel, takenIntent).build(),
             )
             .addAction(
-                Notification.Action.Builder(null, "${snoozePrefix}${snoozeMin}m", snoozeIntent).build(),
+                Notification.Action.Builder(null, snoozeLabel, snoozeIntent).build(),
             )
 
         if (fullScreen) {

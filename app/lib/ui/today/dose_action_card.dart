@@ -188,11 +188,14 @@ class DoseActionCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           if (dose.isTaken)
-            Align(
-              alignment: Alignment.centerRight,
+            SizedBox(
+              width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: onUnmark,
-                icon: const Icon(Icons.close_rounded, size: 18),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(54),
+                ),
+                icon: const Icon(Icons.close_rounded, size: 20),
                 label: Text(l10n.notTaken),
               ),
             )

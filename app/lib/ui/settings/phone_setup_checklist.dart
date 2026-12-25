@@ -218,10 +218,25 @@ class PhoneSetupChecklistScreen extends StatelessWidget {
                     controller.nativeBridge.openSystemSetting('exact_alarm'),
               ),
               const SizedBox(height: 10),
+              if (h.sdkInt >= 34) ...<Widget>[
+                _CheckStepCard(
+                  title: bn
+                      ? '2b. ফুল-স্ক্রিন অ্যালার্ম অনুমতি'
+                      : '2b. Full-Screen Alarm Permission',
+                  subtitle: bn
+                      ? 'লক স্ক্রিনে অ্যালার্ম দেখানোর জন্য এটি চালু রাখুন (Android 14+)।'
+                      : 'Allows the wake-up alarm screen to appear over the lock screen (Android 14+).',
+                  statusOk: h.fullScreenIntentAllowed,
+                  actionLabel: bn ? 'Full-Screen Intent খুলুন' : 'Open Full-Screen Setting',
+                  onAction: () =>
+                      controller.nativeBridge.openSystemSetting('full_screen_intent'),
+                ),
+                const SizedBox(height: 10),
+              ],
               _CheckStepCard(
                 title: bn ? '3. Battery -> Unrestricted' : '3. Battery -> Unrestricted',
                 subtitle: bn
-                    ? 'অ্যান্ড্রয়েড যেন এই অ্যাপটি ঘুমিয়ে না দেয়।'
+                    ? 'ফোন যেন ব্যাকগ্রাউন্ডে এই অ্যাপ বন্ধ না করে দেয়।'
                     : 'Stops Android from putting Medicine Reminder to sleep.',
                 statusOk: h.batteryUnrestricted,
                 actionLabel: bn ? 'Battery Settings খুলুন' : 'Open Battery Settings',

@@ -4,7 +4,6 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/ids/id_generator.dart';
 import '../../core/security/input_validator.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/time/date_formatters.dart';
 import '../../core/time/date_key.dart';
 import '../../core/time/time_of_day_key.dart';
 import '../../domain/engine/schedule_engine.dart';
@@ -12,7 +11,7 @@ import '../../domain/models/medicine.dart';
 import '../../state/app_controller.dart';
 import '../common/pill_badge.dart';
 
-/// Full flexible medicine creator & editor with live 14-day schedule preview.
+/// Full flexible medicine creator & editor with live 14-day preview & complete en/bn localization.
 class MedicineEditorScreen extends StatefulWidget {
   const MedicineEditorScreen({
     super.key,
@@ -71,8 +70,12 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     _pillShape = base?.pillShape ?? PillShape.capsule;
     _colorHex = base?.colorHex ?? AppColors.medicinePalette.first;
     _photoRelPath = base?.photoRelPath;
-    _recurrenceType = base?.recurrenceType ?? RecurrenceType.everyNDays;
-    _intervalDays = base?.intervalDays ?? 2;
+    _recurrenceType = (base?.recurrenceType == RecurrenceType.everyNDays &&
+            (base?.intervalDays ?? 2) <= 1)
+        ? RecurrenceType.daily
+        : (base?.recurrenceType ?? RecurrenceType.everyNDays);
+    final initialInterval = base?.intervalDays ?? 2;
+    _intervalDays = initialInterval < 2 ? 2 : initialInterval;
     _weekdaysMask = (base?.weekdaysMask ?? 0) == 0
         ? WeekdayMask.bitFor(today.weekday)
         : base!.weekdaysMask;
@@ -146,23 +149,21 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = widget.controller.l10n;
+    final bn = l10n.isBangla;
     final previewMed = _buildPreviewMedicine();
     final today = widget.controller.today;
     final previewDays = List<DateKey>.generate(14, (i) => today.addDays(i));
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          widget.isNew
-              ? widget.controller.l10n.addMedicine
-              : widget.controller.l10n.editMedicine,
-        ),
+        title: Text(widget.isNew ? l10n.addMedicine : l10n.editMedicine),
         actions: <Widget>[
           if (!widget.isNew)
             IconButton(
               onPressed: _archiveMedicine,
               icon: const Icon(Icons.archive_outlined, color: AppColors.red),
-              tooltip: 'Archive medicine',
+              tooltip: bn ? 'আর্কাইভ করুন' : 'Archive medicine',
             ),
         ],
       ),
@@ -172,7 +173,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
           children: <Widget>[
             _SectionCard(
-              title: 'Medicine Info',
+              title: bn ? 'ওষুধের তথ্য' : 'Medicine Info',
               children: <Widget>[
                 Row(
                   children: <Widget>[
@@ -211,11 +212,20 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                       child: TextFormField(
                         controller: _nameCtrl,
                         textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Medicine name *',
-                          hintText: 'e.g., Thyroid Tablet',
+                        decoration: InputDecoration(
+                          labelText: bn ? 'ওষুধের নাম *' : 'Medicine name *',
+                          hintText: bn ? 'যেমন: থাইরয়েড ট্যাবলেট' : 'e.g., Thyroid Tablet',
                         ),
-                        validator: InputValidator.validateMedicineName,
+                        validator: (raw) {
+                          final err = InputValidator.validateMedicineName(raw);
+                          if (err == null) return null;
+                          if (bn) {
+                            return (raw ?? '').trim().isEmpty
+                                ? 'ওষুধের নাম লিখুন।'
+                                : 'নাম ${InputValidator.maxNameLength} অক্ষরের মধ্যে রাখুন।';
+                          }
+                          return err;
+                        },
                       ),
                     ),
                   ],
@@ -227,27 +237,40 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                     child: TextButton.icon(
                       onPressed: () => setState(() => _photoRelPath = null),
                       icon: const Icon(Icons.close_rounded, size: 16),
-                      label: const Text('Remove photo'),
+                      label: Text(bn ? 'ছবি সরান' : 'Remove photo'),
                     ),
                   ),
                 ],
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _dosageCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Dosage (optional)',
-                    hintText: 'e.g., 1 tablet, 5 ml',
+                  decoration: InputDecoration(
+                    labelText: bn ? 'পরিমাণ (ঐচ্ছিক)' : 'Dosage (optional)',
+                    hintText: bn ? 'যেমন: 1টা ট্যাবলেট, 5 ml' : 'e.g., 1 tablet, 5 ml',
                   ),
-                  validator: InputValidator.validateDosage,
+                  validator: (raw) {
+                    final err = InputValidator.validateDosage(raw);
+                    if (err == null) return null;
+                    return bn
+                        ? 'পরিমাণ ${InputValidator.maxDosageLength} অক্ষরের মধ্যে রাখুন।'
+                        : err;
+                  },
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<MealTiming>(
                   initialValue: _mealTiming,
-                  decoration: const InputDecoration(labelText: 'When to take'),
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    labelText: bn ? 'কখন খেতে হবে' : 'When to take',
+                  ),
                   items: MealTiming.values
                       .map((m) => DropdownMenuItem<MealTiming>(
                             value: m,
-                            child: Text(m.label),
+                            child: Text(
+                              l10n.mealLabel(m),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ))
                       .toList(),
                   onChanged: (v) {
@@ -258,15 +281,15 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   const SizedBox(height: 10),
                   TextFormField(
                     controller: _customMealCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Custom timing label',
-                      hintText: 'e.g., With warm milk',
+                    decoration: InputDecoration(
+                      labelText: bn ? 'নিজের মতো সময় লিখুন' : 'Custom timing label',
+                      hintText: bn ? 'যেমন: হালকা গরম দুধের সাথে' : 'e.g., With warm milk',
                     ),
                   ),
                 ],
                 const SizedBox(height: 12),
                 Text(
-                  'Shape & Color',
+                  bn ? 'ধরন ও রঙ' : 'Shape & Color',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 8),
@@ -276,7 +299,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   children: PillShape.values.map((s) {
                     final selected = _pillShape == s;
                     return ChoiceChip(
-                      label: Text(s.label),
+                      label: Text(l10n.pillShapeLabel(s)),
                       selected: selected,
                       selectedColor: AppColors.tealSoft,
                       onSelected: (_) => setState(() => _pillShape = s),
@@ -308,83 +331,116 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                 TextFormField(
                   controller: _notesCtrl,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Short note (optional)',
-                    hintText: 'e.g., Blue strip, take with plenty of water',
+                  decoration: InputDecoration(
+                    labelText: bn ? 'ছোট নোট (ঐচ্ছিক)' : 'Short note (optional)',
+                    hintText: bn
+                        ? 'যেমন: নীল পাতা, বেশি পানি দিয়ে খেতে হবে'
+                        : 'e.g., Blue strip, take with plenty of water',
                   ),
-                  validator: InputValidator.validateNotes,
+                  validator: (raw) {
+                    final err = InputValidator.validateNotes(raw);
+                    if (err == null) return null;
+                    return bn
+                        ? 'নোট ${InputValidator.maxNotesLength} অক্ষরের মধ্যে রাখুন।'
+                        : err;
+                  },
                 ),
               ],
             ),
             const SizedBox(height: 16),
             _SectionCard(
-              title: 'Schedule Pattern',
+              title: bn ? 'খাওয়ার নিয়ম' : 'Schedule Pattern',
               children: <Widget>[
                 SegmentedButton<RecurrenceType>(
-                  segments: const <ButtonSegment<RecurrenceType>>[
+                  segments: <ButtonSegment<RecurrenceType>>[
                     ButtonSegment<RecurrenceType>(
                       value: RecurrenceType.everyNDays,
-                      label: Text('Every N days'),
+                      label: Text(bn ? 'দিন পর পর' : 'Every N days'),
                     ),
                     ButtonSegment<RecurrenceType>(
                       value: RecurrenceType.daily,
-                      label: Text('Daily'),
+                      label: Text(bn ? 'প্রতিদিন' : 'Daily'),
                     ),
                     ButtonSegment<RecurrenceType>(
                       value: RecurrenceType.specificWeekdays,
-                      label: Text('Weekdays'),
+                      label: Text(bn ? 'বার অনুযায়ী' : 'Weekdays'),
                     ),
                   ],
                   selected: <RecurrenceType>{_recurrenceType},
-                  onSelectionChanged: (sel) =>
-                      setState(() => _recurrenceType = sel.first),
+                  onSelectionChanged: (sel) => setState(() {
+                    _recurrenceType = sel.first;
+                    // Never allow "Every N days" / "দিন পর পর" to collide with Daily (intervalDays == 1).
+                    if (_recurrenceType == RecurrenceType.everyNDays &&
+                        _intervalDays < 2) {
+                      _intervalDays = 2;
+                    }
+                  }),
                 ),
                 const SizedBox(height: 14),
                 if (_recurrenceType == RecurrenceType.everyNDays) ...<Widget>[
-                  Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          _intervalDays == 2
-                              ? 'Every other day (skip 1 day)'
-                              : (_intervalDays == 1
-                                  ? 'Every day'
-                                  : 'Every $_intervalDays days'),
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                      ),
-                      IconButton.outlined(
-                        onPressed: _intervalDays > 1
-                            ? () => setState(() => _intervalDays--)
-                            : null,
-                        icon: const Icon(Icons.remove_rounded),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Text(
-                          '$_intervalDays',
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      IconButton.outlined(
-                        onPressed: _intervalDays < 365
-                            ? () => setState(() => _intervalDays++)
-                            : null,
-                        icon: const Icon(Icons.add_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    children: <int>[2, 3, 4, 7].map((d) {
-                      return ChoiceChip(
-                        label: Text(d == 2 ? 'Alternate (2d)' : 'Every ${d}d'),
-                        selected: _intervalDays == d,
-                        selectedColor: AppColors.tealSoft,
-                        onSelected: (_) => setState(() => _intervalDays = d),
+                  Builder(
+                    builder: (context) {
+                      final gapDays = (_intervalDays - 1).clamp(1, 364);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  bn
+                                      ? '$gapDays দিন পর পর'
+                                      : (gapDays == 1
+                                          ? 'Skip 1 day (every other day)'
+                                          : 'Skip $gapDays days (every ${gapDays + 1} days)'),
+                                  style: Theme.of(context).textTheme.titleSmall,
+                                ),
+                              ),
+                              IconButton.outlined(
+                                onPressed: _intervalDays > 2
+                                    ? () => setState(() => _intervalDays--)
+                                    : null,
+                                icon: const Icon(Icons.remove_rounded),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                child: Text(
+                                  '$gapDays',
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              ),
+                              IconButton.outlined(
+                                onPressed: _intervalDays < 365
+                                    ? () => setState(() => _intervalDays++)
+                                    : null,
+                                icon: const Icon(Icons.add_rounded),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            children: <int>[1, 2, 3, 6].map((gap) {
+                              final targetInterval = gap + 1;
+                              return ChoiceChip(
+                                label: Text(
+                                  bn
+                                      ? '$gap দিন পর পর'
+                                      : (gap == 1
+                                          ? '1 day gap'
+                                          : '$gap days gap'),
+                                ),
+                                selected: _intervalDays == targetInterval,
+                                selectedColor: AppColors.tealSoft,
+                                onSelected: (_) => setState(
+                                  () => _intervalDays = targetInterval,
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
                       );
-                    }).toList(),
+                    },
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
@@ -394,7 +450,9 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                         initialDate: _anchorDate.toLocalDateTime(),
                         firstDate: today.addDays(-365).toLocalDateTime(),
                         lastDate: today.addDays(365).toLocalDateTime(),
-                        helpText: 'First TAKE day (sets the alternating pattern)',
+                        helpText: bn
+                            ? 'প্রথম ওষুধ খাওয়ার দিন বেছে নিন'
+                            : 'First TAKE day (sets the alternating pattern)',
                       );
                       if (picked != null) {
                         final dk = DateKey.fromDateTime(picked);
@@ -406,7 +464,9 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                     },
                     icon: const Icon(Icons.event_rounded),
                     label: Text(
-                      'Next / First TAKE day: ${DateFormatters.shortDateWithDay(_anchorDate)}',
+                      bn
+                          ? 'শুরুর বা পরের ওষুধের দিন: ${l10n.shortDateWithDay(_anchorDate)}'
+                          : 'Next / First TAKE day: ${l10n.shortDateWithDay(_anchorDate)}',
                     ),
                   ),
                 ],
@@ -414,22 +474,22 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: const <(int, String)>[
-                      (DateTime.saturday, 'Sat'),
-                      (DateTime.sunday, 'Sun'),
-                      (DateTime.monday, 'Mon'),
-                      (DateTime.tuesday, 'Tue'),
-                      (DateTime.wednesday, 'Wed'),
-                      (DateTime.thursday, 'Thu'),
-                      (DateTime.friday, 'Fri'),
-                    ].map((pair) {
-                      final selected = WeekdayMask.matches(_weekdaysMask, pair.$1);
+                    children: const <int>[
+                      DateTime.saturday,
+                      DateTime.sunday,
+                      DateTime.monday,
+                      DateTime.tuesday,
+                      DateTime.wednesday,
+                      DateTime.thursday,
+                      DateTime.friday,
+                    ].map((wd) {
+                      final selected = WeekdayMask.matches(_weekdaysMask, wd);
                       return FilterChip(
-                        label: Text(pair.$2),
+                        label: Text(l10n.weekdayShort(wd)),
                         selected: selected,
                         selectedColor: AppColors.tealSoft,
                         onSelected: (_) {
-                          final next = WeekdayMask.toggle(_weekdaysMask, pair.$1);
+                          final next = WeekdayMask.toggle(_weekdaysMask, wd);
                           if (next != 0) setState(() => _weekdaysMask = next);
                         },
                       );
@@ -438,7 +498,9 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                 ],
                 const SizedBox(height: 14),
                 Text(
-                  'Live 14-Day Preview (✓ = TAKE, — = REST)',
+                  bn
+                      ? 'আগামী 14 দিনের তালিকা (✓ = খাবেন, — = বিরতি)'
+                      : 'Live 14-Day Preview (✓ = TAKE, — = REST)',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 8),
@@ -465,7 +527,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: <Widget>[
                             Text(
-                              DateFormatters.weekdayShort(d.weekday).substring(0, 2),
+                              l10n.weekdayCompact2(d.weekday),
                               style: const TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
@@ -515,7 +577,13 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                             });
                           }
                         },
-                        child: Text('Start: ${_startDate.day} ${DateFormatters.monthShort(_startDate.month)}'),
+                        child: Text(
+                          bn
+                              ? 'শুরু: ${_startDate.day} ${l10n.monthShort(_startDate.month)}'
+                              : 'Start: ${_startDate.day} ${l10n.monthShort(_startDate.month)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -538,8 +606,12 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                         },
                         child: Text(
                           _endDate == null
-                              ? 'End: Never'
-                              : 'End: ${_endDate!.day} ${DateFormatters.monthShort(_endDate!.month)} ✕',
+                              ? (bn ? 'শেষ: নেই (চলবে)' : 'End: Never')
+                              : (bn
+                                  ? 'শেষ: ${_endDate!.day} ${l10n.monthShort(_endDate!.month)} ✕'
+                                  : 'End: ${_endDate!.day} ${l10n.monthShort(_endDate!.month)} ✕'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),
@@ -549,7 +621,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
             ),
             const SizedBox(height: 16),
             _SectionCard(
-              title: 'Dose Times',
+              title: bn ? 'ওষুধের সময়' : 'Dose Times',
               children: <Widget>[
                 Wrap(
                   spacing: 8,
@@ -568,7 +640,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                     if (_doseTimes.length < InputValidator.maxDoseTimesPerDay)
                       ActionChip(
                         avatar: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Add time'),
+                        label: Text(bn ? 'সময় যোগ করুন' : 'Add time'),
                         onPressed: () => _pickDoseTime(),
                       ),
                   ],
@@ -577,12 +649,16 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
             ),
             const SizedBox(height: 16),
             _SectionCard(
-              title: 'Reminder Alerts',
+              title: bn ? 'রিমাইন্ডার অ্যালার্ট' : 'Reminder Alerts',
               children: <Widget>[
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Standard notification'),
-                  subtitle: const Text('Big Taken & Snooze buttons; respects ring volume'),
+                  title: Text(bn ? 'সাধারণ নোটিফিকেশন' : 'Standard notification'),
+                  subtitle: Text(
+                    bn
+                        ? 'খেয়েছি ও পরে বাটনসহ; ফোনের সাউন্ড অনুযায়ী বাজবে'
+                        : 'Big Taken & Snooze buttons; respects ring volume',
+                  ),
                   value: _alertPolicy.notifyStandard,
                   onChanged: (v) => setState(
                     () => _alertPolicy = _alertPolicy.copyWith(notifyStandard: v),
@@ -590,8 +666,12 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Full-screen alarm'),
-                  subtitle: const Text('Wakes lock screen & rings even if phone is silent'),
+                  title: Text(bn ? 'ফুল-স্ক্রিন অ্যালার্ম' : 'Full-screen alarm'),
+                  subtitle: Text(
+                    bn
+                        ? 'স্ক্রিন বন্ধ থাকলেও জ্বলে উঠবে ও সাইলেন্ট থাকলেও বাজবে'
+                        : 'Wakes lock screen & rings even if phone is silent',
+                  ),
                   value: _alertPolicy.notifyFullScreen,
                   onChanged: (v) => setState(
                     () => _alertPolicy = _alertPolicy.copyWith(notifyFullScreen: v),
@@ -599,8 +679,12 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Sticky notification'),
-                  subtitle: const Text('Stays pinned until marked Taken'),
+                  title: Text(bn ? 'স্থায়ী নোটিফিকেশন' : 'Sticky notification'),
+                  subtitle: Text(
+                    bn
+                        ? '"খেয়েছি" চাপ না দেওয়া পর্যন্ত স্ক্রিনে থেকে যাবে'
+                        : 'Stays pinned until marked Taken',
+                  ),
                   value: _alertPolicy.notifyPersistent,
                   onChanged: (v) => setState(
                     () => _alertPolicy = _alertPolicy.copyWith(notifyPersistent: v),
@@ -608,9 +692,11 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Follow-up nag reminders'),
+                  title: Text(bn ? 'বারবার মনে করানো' : 'Follow-up nag reminders'),
                   subtitle: Text(
-                    'Repeat every ${_alertPolicy.nagIntervalMinutes}m, up to ${_alertPolicy.nagMaxRepeats}x',
+                    bn
+                        ? 'প্রতি ${_alertPolicy.nagIntervalMinutes} মিনিটে, সর্বোচ্চ ${_alertPolicy.nagMaxRepeats} বার'
+                        : 'Repeat every ${_alertPolicy.nagIntervalMinutes}m, up to ${_alertPolicy.nagMaxRepeats}x',
                   ),
                   value: _alertPolicy.notifyAutoNag,
                   onChanged: (v) => setState(
@@ -620,13 +706,17 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                 const SizedBox(height: 6),
                 Row(
                   children: <Widget>[
-                    const Expanded(child: Text('Snooze duration')),
+                    Expanded(
+                      child: Text(
+                        bn ? 'কতক্ষণ পরে মনে করাবে' : 'Snooze duration',
+                      ),
+                    ),
                     DropdownButton<int>(
                       value: _alertPolicy.snoozeMinutes,
                       items: <int>[5, 10, 15, 20, 30, 45, 60]
                           .map((m) => DropdownMenuItem<int>(
                                 value: m,
-                                child: Text('$m min'),
+                                child: Text(bn ? '$m মি.' : '$m min'),
                               ))
                           .toList(),
                       onChanged: (v) {
@@ -642,13 +732,15 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                 if (_alertPolicy.notifyAutoNag) ...<Widget>[
                   Row(
                     children: <Widget>[
-                      const Expanded(child: Text('Repeat interval')),
+                      Expanded(
+                        child: Text(bn ? 'কতক্ষণ পর পর' : 'Repeat interval'),
+                      ),
                       DropdownButton<int>(
                         value: _alertPolicy.nagIntervalMinutes,
                         items: <int>[5, 10, 15, 20, 30, 60]
                             .map((m) => DropdownMenuItem<int>(
                                   value: m,
-                                  child: Text('$m min'),
+                                  child: Text(bn ? '$m মি.' : '$m min'),
                                 ))
                             .toList(),
                         onChanged: (v) {
@@ -665,13 +757,15 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   ),
                   Row(
                     children: <Widget>[
-                      const Expanded(child: Text('Max repeats')),
+                      Expanded(
+                        child: Text(bn ? 'সর্বোচ্চ কতবার' : 'Max repeats'),
+                      ),
                       DropdownButton<int>(
                         value: _alertPolicy.nagMaxRepeats,
                         items: <int>[1, 2, 3, 4, 6, 8, 12]
                             .map((m) => DropdownMenuItem<int>(
                                   value: m,
-                                  child: Text('$m times'),
+                                  child: Text(bn ? '$m বার' : '$m times'),
                                 ))
                             .toList(),
                         onChanged: (v) {
@@ -700,10 +794,8 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
             icon: const Icon(Icons.check_rounded),
             label: Text(
               _saving
-                  ? (widget.controller.l10n.isBangla ? 'সেভ হচ্ছে...' : 'Saving...')
-                  : (widget.isNew
-                      ? widget.controller.l10n.saveMedicine
-                      : widget.controller.l10n.saveChanges),
+                  ? (bn ? 'সেভ হচ্ছে...' : 'Saving...')
+                  : (widget.isNew ? l10n.saveMedicine : l10n.saveChanges),
             ),
           ),
         ),
@@ -729,6 +821,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
   Future<void> _pickPhoto() async {
     final store = widget.controller.photoStore;
     if (store == null) return;
+    final bn = widget.controller.l10n.isBangla;
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -737,12 +830,12 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
           children: <Widget>[
             ListTile(
               leading: const Icon(Icons.camera_alt_rounded),
-              title: const Text('Take photo of medicine strip'),
+              title: Text(bn ? 'ওষুধের পাতার ছবি তুলুন' : 'Take photo of medicine strip'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_rounded),
-              title: const Text('Choose from gallery'),
+              title: Text(bn ? 'গ্যালারি থেকে নিন' : 'Choose from gallery'),
               onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
             ),
           ],
@@ -764,10 +857,17 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
   }
 
   Future<void> _save() async {
+    final bn = widget.controller.l10n.isBangla;
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    final intervalErr = InputValidator.validateIntervalDays(_intervalDays);
-    final timesErr = InputValidator.validateDoseTimes(_doseTimes);
-    final rangeErr = InputValidator.validateDateRange(_startDate, _endDate);
+    final intervalErr = _recurrenceType == RecurrenceType.everyNDays && _intervalDays < 2
+        ? (bn ? 'দিন পর পর নিয়ম হলে কমপক্ষে 1 দিন দিতে হবে।' : 'Gap must be at least 1 day.')
+        : InputValidator.validateIntervalDays(_intervalDays);
+    final timesErr = _doseTimes.isEmpty
+        ? (bn ? 'কমপক্ষে একটি সময় যোগ করুন।' : InputValidator.validateDoseTimes(_doseTimes))
+        : InputValidator.validateDoseTimes(_doseTimes);
+    final rangeErr = (_endDate != null && _endDate!.isBefore(_startDate))
+        ? (bn ? 'শেষের তারিখ শুরুর আগে হতে পারবে না।' : InputValidator.validateDateRange(_startDate, _endDate))
+        : InputValidator.validateDateRange(_startDate, _endDate);
     final err = intervalErr ?? timesErr ?? rangeErr;
     if (err != null) {
       ScaffoldMessenger.of(context)
@@ -780,20 +880,40 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
 
     setState(() => _saving = true);
     try {
-      await widget.controller.saveMedicine(_buildPreviewMedicine());
-      if (mounted) Navigator.of(context).pop();
+      final migrated =
+          await widget.controller.saveMedicine(_buildPreviewMedicine());
+      if (!mounted) return;
+      if (migrated) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text(
+                bn
+                    ? 'আজকের খাওয়ার তথ্য নতুন সময়ে নেওয়া হয়েছে।'
+                    : "Today's status kept on the updated time.",
+              ),
+            ),
+          );
+      }
+      Navigator.of(context).pop();
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
   Future<void> _archiveMedicine() async {
+    final l10n = widget.controller.l10n;
+    final bn = l10n.isBangla;
     final ok = await showConfirmDialog(
       context,
-      title: 'Archive this medicine?',
-      message:
-          'Future reminders will stop, and past calendar history stays safe. You can restore it anytime from Archived.',
-      confirmLabel: 'Archive',
+      title: bn ? 'ওষুধটি আর্কাইভ করবেন?' : 'Archive this medicine?',
+      message: bn
+          ? 'নতুন রিমাইন্ডার বন্ধ হবে, তবে পুরনো ক্যালেন্ডার হিসাব নিরাপদ থাকবে। পরে আবার ফিরিয়ে আনতে পারবেন।'
+          : 'Future reminders will stop, and past calendar history stays safe. You can restore it anytime from Archived.',
+      confirmLabel: bn ? 'আর্কাইভ করুন' : 'Archive',
+      cancelLabel: l10n.cancel,
       destructive: true,
     );
     if (!ok) return;

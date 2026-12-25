@@ -77,12 +77,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('TAKE TODAY'), findsOneWidget);
+    final markBtnFinder = find.ancestor(
+      of: find.text('MARK TAKEN'),
+      matching: find.bySubtype<FilledButton>(),
+    );
+    final markSize = tester.getSize(markBtnFinder);
     await tester.tap(find.text('MARK TAKEN'));
     await tester.pumpAndSettle();
 
     expect(find.text('ALL DONE'), findsOneWidget);
-    // Taken cards MUST show "Not taken", NEVER "Undo".
-    expect(find.widgetWithText(OutlinedButton, 'Not taken'), findsOneWidget);
+    // Taken cards MUST show full-width "Not taken" matching MARK TAKEN size, NEVER "Undo".
+    final notTakenFinder = find.ancestor(
+      of: find.text('Not taken'),
+      matching: find.bySubtype<OutlinedButton>(),
+    );
+    expect(notTakenFinder, findsOneWidget);
+    final notTakenSize = tester.getSize(notTakenFinder);
+    expect(notTakenSize.width, closeTo(markSize.width, 1.0));
+    expect(notTakenSize.height, closeTo(markSize.height, 1.0));
     expect(find.text('Undo'), findsNothing);
     // Toast is short (auto-dismisses after 2s) and has NO Undo action.
     expect(find.text('Morning Vitamin marked Taken'), findsOneWidget);
@@ -119,7 +131,7 @@ void main() {
     expect(ctrl.summaryForDate(ctrl.today).status.name, 'takeToday');
     expect(find.text('TAKE TODAY'), findsOneWidget);
 
-    // Full 1.3s hold MUST skip and show Undo on the card!
+    // Full 1.3s hold MUST skip, show Undo on the card, and show compact toast with NO action button!
     final g2 = await tester.startGesture(tester.getCenter(skipFinder));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1300));
@@ -127,6 +139,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('SKIPPED TODAY'), findsOneWidget);
     expect(find.widgetWithText(OutlinedButton, 'Undo'), findsOneWidget);
+    expect(find.text('Calcium skipped'), findsOneWidget);
+    expect(find.byType(SnackBarAction), findsNothing);
 
     // Undo restores TAKE TODAY cleanly.
     ScaffoldMessenger.of(tester.element(find.text('SKIPPED TODAY')))
@@ -224,7 +238,12 @@ void main() {
 
     await tester.tap(find.text('আজ'));
     await tester.pumpAndSettle();
-    expect(find.text('আজ ওষুধ আছে'), findsOneWidget);
+    expect(find.text('Medicine Reminder'), findsOneWidget);
+    expect(find.text('ওষুধ রিমাইন্ডার'), findsNothing);
+    expect(find.text('আজ ওষুধ খেতে হবে'), findsOneWidget);
     expect(find.text('খেয়েছি'), findsOneWidget);
+    expect(find.text('15 মি. পরে'), findsOneWidget);
+    expect(find.text('আজকে বাদ দিন'), findsOneWidget);
+    expect(find.text('কালকে কোনো ওষুধ নেই'), findsOneWidget);
   });
 }

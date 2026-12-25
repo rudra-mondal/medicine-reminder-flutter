@@ -249,7 +249,7 @@ class SettingsScreen extends StatelessWidget {
             context,
             title: l10n.isBangla ? 'ব্যাকআপ ফিরিয়ে আনবেন?' : 'Restore backup?',
             message: l10n.isBangla
-                ? 'পাওয়া গেছে: ${p.medicines.length}টি ওষুধ, ${p.doseLogs.length}টি লগ, ${p.photosBase64.length}টি ছবি। আগে বর্তমান ডেটার একটি নিরাপদ কপি রাখা হবে।'
+                ? 'পাওয়া গেছে: ${p.medicines.length}টি ওষুধ, ${p.doseLogs.length}টি হিসাব, ${p.photosBase64.length}টি ছবি। আগে বর্তমান ডেটার একটি নিরাপদ কপি রাখা হবে।'
                 : 'Found ${p.medicines.length} medicine(s), ${p.doseLogs.length} log(s), '
                     '${p.overrides.length} one-day change(s), and ${p.photosBase64.length} photo(s).\n\n'
                     'A safety copy of your current data will be saved before restoring.',

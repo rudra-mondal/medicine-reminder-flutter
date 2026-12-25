@@ -17,8 +17,8 @@ class AppL10n {
 
   static AppL10n ofCode(String? code) => code == 'bn' ? bn : en;
 
-  // App identity
-  String get appName => isBangla ? 'ওষুধ রিমাইন্ডার' : 'Medicine Reminder';
+  // App identity (must stay constant across languages)
+  String get appName => 'Medicine Reminder';
 
   // Bottom navigation
   String get navToday => isBangla ? 'আজ' : 'Today';
@@ -36,15 +36,15 @@ class AppL10n {
   String get heroRestSubtitle => isBangla
       ? 'আজ কোনো ওষুধ নেই। নিশ্চিন্তে বিশ্রাম নিন।'
       : 'No medicine scheduled today. Relax and enjoy your day.';
-  String get heroAllDoneTitle => isBangla ? 'সব খাওয়া শেষ' : 'ALL DONE';
+  String get heroAllDoneTitle => isBangla ? 'সব ওষুধ খাওয়া শেষ' : 'ALL DONE';
   String get heroAllDoneSubtitle => isBangla
       ? 'আজকের সব ওষুধ খাওয়া হয়ে গেছে। খুব ভালো!'
       : 'Every dose for today has been taken. Great job!';
-  String get heroPausedTitle => isBangla ? 'বন্ধ রাখা আছে' : 'PAUSED';
+  String get heroPausedTitle => isBangla ? 'ওষুধ বন্ধ আছে' : 'PAUSED';
   String get heroPausedSubtitle => isBangla
       ? 'সব ওষুধ এখন সাময়িকভাবে বন্ধ আছে।'
       : 'All scheduled medicines are currently paused.';
-  String get heroTakeTodayTitle => isBangla ? 'আজ ওষুধ আছে' : 'TAKE TODAY';
+  String get heroTakeTodayTitle => isBangla ? 'আজ ওষুধ খেতে হবে' : 'TAKE TODAY';
   String get heroOverdueTitle => isBangla ? 'এখন খাওয়ার সময়' : 'DOSE DUE NOW';
   String get heroSkippedTitle =>
       isBangla ? 'আজ বাদ দেওয়া হয়েছে' : 'SKIPPED TODAY';
@@ -54,14 +54,14 @@ class AppL10n {
 
   String remainingDoses(int pending, int total) {
     if (isBangla) {
-      return 'আজ $totalটির মধ্যে $pendingটি ওষুধ বাকি আছে।';
+      return 'আজ $totalটির মধ্যে $pendingটি বাকি আছে।';
     }
     return '$pending of $total dose${total == 1 ? '' : 's'} remaining today.';
   }
 
   String pendingWaiting(int pending) {
     if (isBangla) {
-      return '$pendingটি ওষুধ এখনো খাওয়া হয়নি।';
+      return 'এখনো $pendingটি ওষুধ খাওয়া হয়নি।';
     }
     return '$pending dose${pending == 1 ? '' : 's'} waiting to be taken.';
   }
@@ -70,13 +70,13 @@ class AppL10n {
       isBangla ? 'আজকের ওষুধ ($taken/$total)' : "Today's Doses ($taken/$total)";
 
   String tomorrowPaused() =>
-      isBangla ? 'কালকে: বন্ধ রাখা আছে' : 'Tomorrow: Paused';
+      isBangla ? 'কালকে ওষুধ বন্ধ আছে' : 'Tomorrow: Paused';
 
   String tomorrowRest() =>
-      isBangla ? 'কালকে বিরতি (কোনো ওষুধ নেই)' : 'Tomorrow: REST DAY (no medicine)';
+      isBangla ? 'কালকে কোনো ওষুধ নেই' : 'Tomorrow: REST DAY (no medicine)';
 
   String tomorrowTake(int count) {
-    if (isBangla) return 'কালকে $countটি ওষুধ আছে';
+    if (isBangla) return 'কালকে $countটি ওষুধ খেতে হবে';
     return 'Tomorrow: TAKE $count dose${count == 1 ? '' : 's'}';
   }
 
@@ -85,12 +85,12 @@ class AppL10n {
   String get notTaken => isBangla ? 'খাওয়া হয়নি' : 'Not taken';
   String get takenShort => isBangla ? 'খাওয়া হয়েছে' : 'Taken';
   String takenAt(String time12) =>
-      isBangla ? 'খাওয়া হয়েছে $time12' : 'Taken $time12';
-  String snoozeMinutes(int min) => isBangla ? 'পরে ($min মি)' : 'Snooze ${min}m';
+      isBangla ? '$time12 এ খাওয়া হয়েছে' : 'Taken $time12';
+  String snoozeMinutes(int min) => isBangla ? '$min মি. পরে' : 'Snooze ${min}m';
   String snoozedUntil(String time12) =>
-      isBangla ? '$time12 পর্যন্ত পরে' : 'Snoozed until $time12';
-  String get snoozed => isBangla ? 'পরে রাখা' : 'Snoozed';
-  String get holdToSkip => isBangla ? 'চেপে বাদ দিন' : 'Hold to skip';
+      isBangla ? '$time12 এ আবার মনে করানো হবে' : 'Snoozed until $time12';
+  String get snoozed => isBangla ? 'একটু পরে' : 'Snoozed';
+  String get holdToSkip => isBangla ? 'আজকে বাদ দিন' : 'Hold to skip';
   String get skip => isBangla ? 'বাদ দিন' : 'Skip';
   String get skipped => isBangla ? 'বাদ দেওয়া' : 'Skipped';
   String get undo => isBangla ? 'আগের অবস্থায়' : 'Undo';
@@ -98,20 +98,20 @@ class AppL10n {
   String get dueNow => isBangla ? 'দেরি হয়ে গেছে' : 'Due now';
   String get timeNow => isBangla ? 'এখন সময়' : 'Time now';
   String get missed => isBangla ? 'মিস হয়েছে' : 'Missed';
-  String get upcoming => isBangla ? 'আসছে' : 'Upcoming';
+  String get upcoming => isBangla ? 'এখনো সময় হয়নি' : 'Upcoming';
   String get scheduled => isBangla ? 'নির্ধারিত' : 'Scheduled';
-  String get movedHere => isBangla ? 'এখানে সরানো হয়েছে' : 'Moved here';
+  String get movedHere => isBangla ? 'এখানে আনা হয়েছে' : 'Moved here';
   String get oneTimeDose => isBangla ? 'একবারের ওষুধ' : 'One-time dose';
 
   // Toasts
   String toastMarkedTaken(String name) =>
       isBangla ? '$name খাওয়া হয়েছে' : '$name marked Taken';
   String toastUnmarked(String name) =>
-      isBangla ? '$name খাওয়া হয়নি হিসেবে রাখা হয়েছে' : '$name unmarked';
+      isBangla ? '$name খাওয়া হয়নি' : '$name unmarked';
   String toastSnoozed(int min) =>
       isBangla ? '$min মিনিট পরে আবার মনে করাবো' : 'Snoozed for $min minutes';
   String toastSkipped(String name) =>
-      isBangla ? 'আজ $name বাদ দেওয়া হয়েছে' : '$name skipped for today';
+      isBangla ? '$name বাদ দেওয়া হয়েছে' : '$name skipped';
 
   // Quick start templates
   String get quickStartTitle => isBangla ? 'সহজে শুরু করুন' : 'Quick Start';
@@ -127,7 +127,7 @@ class AppL10n {
 
   // Medicines & Editor
   String get addMedicine => isBangla ? 'ওষুধ যোগ করুন' : 'Add Medicine';
-  String get editMedicine => isBangla ? 'ওষুধ বদলান' : 'Edit Medicine';
+  String get editMedicine => isBangla ? 'এডিট করুন' : 'Edit Medicine';
   String get addBtn => isBangla ? 'যোগ করুন' : 'Add';
   String get archived => isBangla ? 'আর্কাইভ' : 'Archived';
   String get holdToEdit => isBangla ? 'চেপে ধরে বদলান' : 'Hold to edit';
@@ -151,16 +151,16 @@ class AppL10n {
   String get noArchivedMedicines =>
       isBangla ? 'আর্কাইভে কোনো ওষুধ নেই' : 'No archived medicines';
 
-  // Cadence descriptions
+  // Cadence descriptions (gapDays = intervalDays - 1 so "1 দিন পর পর" matches 1 rest day)
   String cadenceLabel(Medicine m) {
     return switch (m.recurrenceType) {
       RecurrenceType.daily => isBangla ? 'প্রতিদিন' : 'Every day',
-      RecurrenceType.everyNDays when m.intervalDays == 1 =>
+      RecurrenceType.everyNDays when m.intervalDays <= 1 =>
         isBangla ? 'প্রতিদিন' : 'Every day',
       RecurrenceType.everyNDays when m.intervalDays == 2 =>
-        isBangla ? 'একদিন পর পর' : 'Every other day',
+        isBangla ? '1 দিন পর পর' : 'Every other day',
       RecurrenceType.everyNDays => isBangla
-          ? 'প্রতি ${m.intervalDays} দিন পর'
+          ? '${m.intervalDays - 1} দিন পর পর'
           : 'Every ${m.intervalDays} days',
       RecurrenceType.specificWeekdays => _weekdaysLabel(m.weekdaysMask),
     };
@@ -213,7 +213,7 @@ class AppL10n {
       PillShape.syrup => 'সিরাপ',
       PillShape.injection => 'ইনজেকশন',
       PillShape.inhaler => 'ইনহেলার',
-      PillShape.sachet => 'পাউডার',
+      PillShape.sachet => 'স্যাশে / পাউডার',
     };
   }
 
@@ -229,19 +229,19 @@ class AppL10n {
   String get statTaken => isBangla ? 'খাওয়া' : 'Taken';
   String get statMissed => isBangla ? 'মিস' : 'Missed';
   String get statSkipped => isBangla ? 'বাদ' : 'Skipped';
-  String get statRestDays => isBangla ? 'বিরতি দিন' : 'Rest days';
-  String get noDueLabel => isBangla ? 'বাকি নেই' : 'No due';
-  String get currentStreak => isBangla ? 'চলমান ধারা' : 'Current Streak';
-  String get bestStreak => isBangla ? 'সেরা ধারা' : 'Best Streak';
+  String get statRestDays => isBangla ? 'বিরতির দিন' : 'Rest days';
+  String get noDueLabel => isBangla ? 'ওষুধ নেই' : 'No due';
+  String get currentStreak => isBangla ? 'টানা খাওয়া' : 'Current Streak';
+  String get bestStreak => isBangla ? 'সেরা রেকর্ড' : 'Best Streak';
   String get byMedicine => isBangla ? 'ওষুধ অনুযায়ী' : 'By Medicine';
   String daysCount(int n) =>
       isBangla ? '$n দিন' : '$n day${n == 1 ? '' : 's'}';
   String get legendTaken => isBangla ? 'খাওয়া' : 'Taken';
   String get legendTake => isBangla ? 'ওষুধ আছে' : 'Take';
-  String get legendPartial => isBangla ? 'আংশিক/বাকি' : 'Partial/Due';
+  String get legendPartial => isBangla ? 'কিছু বাকি' : 'Partial/Due';
   String get legendMissed => isBangla ? 'মিস' : 'Missed';
   String get legendRest => isBangla ? 'বিরতি' : 'Rest';
-  String get legendMoved => isBangla ? 'সরানো' : 'Moved';
+  String get legendMoved => isBangla ? 'দিন বদল' : 'Moved';
   String get moveDay => isBangla ? 'অন্য দিনে নিন' : 'Move day';
   String get skipThisDay => isBangla ? 'এই দিন বাদ' : 'Skip this day';
   String get addExtraDose =>
@@ -255,7 +255,7 @@ class AppL10n {
 
   // Settings
   String get settingsReliabilityGroup =>
-      isBangla ? 'নির্ভরযোগ্যতা' : 'RELIABILITY';
+      isBangla ? 'রিমাইন্ডার ঠিক রাখা' : 'RELIABILITY';
   String get phoneChecklistTitle =>
       isBangla ? 'ফোন সেটআপ চেকলিস্ট' : 'Phone Setup Checklist';
   String get phoneChecklistSubtitle => isBangla
@@ -278,7 +278,7 @@ class AppL10n {
       : 'Auto-saved to Documents/MedicineReminder/ after every change.';
   String lastSavedLabel(String formatted) =>
       isBangla ? 'শেষ সেভ: $formatted' : 'Last saved: $formatted';
-  String get preferencesGroup => isBangla ? 'পছন্দ' : 'PREFERENCES';
+  String get preferencesGroup => isBangla ? 'সাধারণ সেটিংস' : 'PREFERENCES';
   String get weekStartsOn =>
       isBangla ? 'সপ্তাহ শুরু হবে' : 'Calendar week starts on';
   String get languageLabel => isBangla ? 'ভাষা / Language' : 'Language';
@@ -290,10 +290,10 @@ class AppL10n {
 
   // Notification & Widget native localization strings (sent inside snapshot/alarms)
   Map<String, String> nativeWidgetStrings() => <String, String>{
-        'takeToday': isBangla ? 'আজ ওষুধ আছে' : 'TAKE TODAY',
+        'takeToday': isBangla ? 'আজ ওষুধ খেতে হবে' : 'TAKE TODAY',
         'allDone': isBangla ? 'সব শেষ ✓' : 'ALL DONE ✓',
-        'restDay': isBangla ? 'আজকে বিরতি' : 'REST DAY',
-        'paused': isBangla ? 'বন্ধ আছে' : 'PAUSED',
+        'restDay': isBangla ? 'আজ কোনো ওষুধ নেই' : 'REST DAY',
+        'paused': isBangla ? 'ওষুধ বন্ধ আছে' : 'PAUSED',
         'doseDue': isBangla ? 'এখন সময়!' : 'DOSE DUE',
         'skipped': isBangla ? 'বাদ দেওয়া' : 'SKIPPED',
         'setUp': isBangla ? 'শুরু করুন' : 'SET UP',
@@ -309,19 +309,19 @@ class AppL10n {
         'badgeTake': isBangla ? 'ওষুধ' : 'TAKE',
         'badgeDone': isBangla ? 'শেষ' : 'DONE',
         'badgeRest': isBangla ? 'বিরতি' : 'REST',
-        'badgeDue': isBangla ? 'বাকি!' : 'DUE!',
+        'badgeDue': isBangla ? 'সময়!' : 'DUE!',
         'badgeSkip': isBangla ? 'বাদ' : 'SKIP',
         'badgePause': isBangla ? 'বন্ধ' : 'PAUSE',
         'badgeOpen': isBangla ? 'খুলুন' : 'OPEN',
         'tapRefresh': isBangla ? 'ট্যাপ করে আপডেট করুন' : "Tap to refresh today's schedule",
         'notifTakenBtn': isBangla ? 'খেয়েছি' : 'MARK TAKEN',
-        'notifSnoozePrefix': isBangla ? 'পরে ' : 'Snooze ',
+        'notifSnoozeFmt': isBangla ? '{min} মি. পরে' : 'Snooze {min}m',
         'alarmHeader': isBangla ? 'ওষুধ খাওয়ার সময় হয়েছে' : 'TIME FOR YOUR MEDICINE',
         'alarmPreviewHeader': isBangla ? 'অ্যালার্ম প্রিভিউ' : 'PREVIEW ALARM',
         'alarmTakenBtn': isBangla ? 'খেয়েছি  ✓' : 'MARK TAKEN  ✓',
-        'alarmSnoozePrefix': isBangla ? 'পরে মনে করাও ' : 'Snooze ',
+        'alarmSnoozeFmt': isBangla ? '{min} মিনিট পরে মনে করাও' : 'Snooze {min} min',
         'emptySchedule': isBangla ? 'ওষুধ যোগ করতে ট্যাপ করুন' : 'Tap to add your first medicine',
-        'restDayRow': isBangla ? 'আজকে বিরতি — কোনো ওষুধ নেই' : 'REST DAY — No medicine today',
+        'restDayRow': isBangla ? 'আজ কোনো ওষুধ নেই' : 'REST DAY — No medicine today',
       };
 
   // Dates & Weekdays (keeps English digits 0-9!)

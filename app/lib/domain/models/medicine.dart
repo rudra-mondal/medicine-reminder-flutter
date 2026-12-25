@@ -242,6 +242,10 @@ class Medicine {
 
   bool get isDeleted => deletedAtMs != null;
 
+  /// Number of rest/skip days between scheduled take days (`intervalDays - 1`).
+  /// e.g. `intervalDays == 2` (every other day) => `gapDays == 1` ("1 দিন পর পর").
+  int get gapDays => intervalDays <= 1 ? 0 : intervalDays - 1;
+
   String get displayMealTiming {
     if (mealTiming == MealTiming.custom && mealTimingCustom.isNotEmpty) {
       return mealTimingCustom;

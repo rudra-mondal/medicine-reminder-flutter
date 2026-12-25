@@ -236,10 +236,12 @@ class _MedicineListCard extends StatelessWidget {
                     onPressed: () async {
                       final ok = await showConfirmDialog(
                         context,
-                        title: 'Delete permanently?',
-                        message:
-                            'This will permanently remove "${medicine.name}" and its history from this phone.',
-                        confirmLabel: 'Delete forever',
+                        title: l10n.isBangla ? 'পুরোপুরি মুছে ফেলবেন?' : 'Delete permanently?',
+                        message: l10n.isBangla
+                            ? '"${medicine.name}" এবং এর সব হিসাব এই ফোন থেকে চিরতরে মুছে যাবে।'
+                            : 'This will permanently remove "${medicine.name}" and its history from this phone.',
+                        confirmLabel: l10n.isBangla ? 'চিরতরে মুছুন' : 'Delete forever',
+                        cancelLabel: l10n.cancel,
                         destructive: true,
                       );
                       if (ok) await controller.hardDeleteMedicine(medicine.id);
@@ -291,6 +293,7 @@ class _MedicineListCard extends StatelessWidget {
   }
 
   void _showReadOnlyDetails(BuildContext context) {
+    final l10n = controller.l10n;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -309,9 +312,9 @@ class _MedicineListCard extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              '${medicine.cadenceLabel}\n'
+              '${l10n.cadenceLabel(medicine)}\n'
               '${medicine.doseTimes.map((t) => t.format12h()).join(', ')}\n'
-              '${medicine.displayMealTiming}',
+              '${l10n.mealLabel(medicine.mealTiming, custom: medicine.mealTimingCustom)}',
               textAlign: TextAlign.center,
               style: Theme.of(ctx).textTheme.bodyLarge,
             ),
@@ -328,7 +331,7 @@ class _MedicineListCard extends StatelessWidget {
         actions: <Widget>[
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Close'),
+            child: Text(l10n.close),
           ),
         ],
       ),

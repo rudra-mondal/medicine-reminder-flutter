@@ -160,6 +160,7 @@ class BackupService {
       final rawSettings = payloadMap['settings'];
       final rawPhotos = payloadMap['photosBase64'];
 
+      final seenMedIds = <String>{};
       final medicines = (rawMeds is List ? rawMeds : const <Object?>[])
           .whereType<Map<Object?, Object?>>()
           .map((m) {
@@ -171,9 +172,10 @@ class BackupService {
             }
             return med;
           })
+          .where((med) => med.id.trim().isNotEmpty && seenMedIds.add(med.id))
           .toList();
 
-      final medIds = medicines.map((m) => m.id).toSet();
+      final medIds = seenMedIds;
 
       final overrides = (rawOvs is List ? rawOvs : const <Object?>[])
           .whereType<Map<Object?, Object?>>()

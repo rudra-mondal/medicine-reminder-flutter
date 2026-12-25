@@ -78,8 +78,13 @@ class AlarmAlertActivity : Activity() {
         val takenBtn = findViewById<Button>(R.id.btn_alarm_taken)
         val snoozeBtn = findViewById<Button>(R.id.btn_alarm_snooze)
         takenBtn.text = strMap?.optString("alarmTakenBtn", "MARK TAKEN  ✓")?.ifBlank { "MARK TAKEN  ✓" } ?: "MARK TAKEN  ✓"
-        val snoozePrefix = strMap?.optString("alarmSnoozePrefix", "Snooze ")?.ifBlank { "Snooze " } ?: "Snooze "
-        snoozeBtn.text = "${snoozePrefix}${snoozeMin} min"
+        val snoozeFmt = strMap?.optString("alarmSnoozeFmt", "")?.ifBlank { "" }
+        snoozeBtn.text = if (snoozeFmt != null) {
+            snoozeFmt.replace("{min}", snoozeMin.toString())
+        } else {
+            val snoozePrefix = strMap?.optString("alarmSnoozePrefix", "Snooze ") ?: "Snooze "
+            "${snoozePrefix}${snoozeMin} min"
+        }
 
         takenBtn.setOnClickListener {
             AlarmSoundService.stop(this)
@@ -128,7 +133,13 @@ class AlarmAlertActivity : Activity() {
             return null
         }
         return try {
-            val file = File(File(filesDir, "medicine_photos"), relPath)
+            val baseDir = File(filesDir, "medicine_photos")
+            val file = File(baseDir, relPath)
+            val baseCanonical = baseDir.canonicalPath
+            val fileCanonical = file.canonicalPath
+            if (!fileCanonical.startsWith("$baseCanonical${File.separator}")) {
+                return null
+            }
             if (file.exists() && file.length() in 1..524_288) {
                 BitmapFactory.decodeFile(file.absolutePath)
             } else {

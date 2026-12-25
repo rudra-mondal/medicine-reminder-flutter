@@ -86,12 +86,23 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "previewFullScreenAlarm" -> {
+                        val snap = SnapshotStore.readSnapshot(this)
+                        val isBn = snap?.optString("localeCode", "en") == "bn"
                         startActivity(
                             Intent(this, AlarmAlertActivity::class.java).apply {
                                 putExtra("is_preview", true)
-                                putExtra(AlarmScheduler.EXTRA_MED_NAME, "Morning Vitamin")
-                                putExtra(AlarmScheduler.EXTRA_DOSAGE, "1 tablet")
-                                putExtra(AlarmScheduler.EXTRA_MEAL, "After breakfast")
+                                putExtra(
+                                    AlarmScheduler.EXTRA_MED_NAME,
+                                    if (isBn) "সকালের ভিটামিন" else "Morning Vitamin",
+                                )
+                                putExtra(
+                                    AlarmScheduler.EXTRA_DOSAGE,
+                                    if (isBn) "1টা ট্যাবলেট" else "1 tablet",
+                                )
+                                putExtra(
+                                    AlarmScheduler.EXTRA_MEAL,
+                                    if (isBn) "সকালের নাস্তার পরে" else "After breakfast",
+                                )
                                 putExtra(AlarmScheduler.EXTRA_SNOOZE_MIN, 15)
                             },
                         )
@@ -100,11 +111,17 @@ class MainActivity : FlutterActivity() {
                     "checkSystemHealth" -> {
                         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                        val fsAllowed = if (Build.VERSION.SDK_INT >= 34) {
+                            nm.canUseFullScreenIntent()
+                        } else {
+                            true
+                        }
                         result.success(
                             mapOf(
                                 "notificationsEnabled" to nm.areNotificationsEnabled(),
                                 "exactAlarmAllowed" to AlarmScheduler.canScheduleExact(this),
                                 "batteryUnrestricted" to pm.isIgnoringBatteryOptimizations(packageName),
+                                "fullScreenIntentAllowed" to fsAllowed,
                                 "manufacturer" to Build.MANUFACTURER,
                                 "model" to Build.MODEL,
                                 "sdkInt" to Build.VERSION.SDK_INT,
@@ -125,7 +142,7 @@ class MainActivity : FlutterActivity() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val snap = SnapshotStore.readSnapshot(this)
         val isBn = snap?.optString("localeCode", "en") == "bn"
-        val title = if (isBn) "ওষুধ রিমাইন্ডার কাজ করছে!" else "Medicine Reminder is working!"
+        val title = if (isBn) "Medicine Reminder কাজ করছে!" else "Medicine Reminder is working!"
         val body = if (isBn) {
             "আপনার ফোনে নোটিফিকেশন ঠিকভাবে চালু আছে।"
         } else {
@@ -257,6 +274,16 @@ class MainActivity : FlutterActivity() {
                     putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                 },
             )
+            "full_screen_intent" -> if (Build.VERSION.SDK_INT >= 34) {
+                listOf(
+                    Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                        data = Uri.parse("package:$packageName")
+                    },
+                    appDetailsIntent(),
+                )
+            } else {
+                listOf(appDetailsIntent())
+            }
             "exact_alarm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 listOf(
                     Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
