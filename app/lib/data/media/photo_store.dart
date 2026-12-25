@@ -1,11 +1,10 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:path/path.dart' as p;
 import '../../core/ids/id_generator.dart';
 import '../../core/security/path_guard.dart';
 
-/// Safe local thumbnail store keeping medicine photos tiny and strictly sandboxed.
+/// Safe local thumbnail store keeping medicine photos tiny, binary, and strictly sandboxed.
 class PhotoStore {
   PhotoStore(this._photosDir);
 
@@ -59,32 +58,29 @@ class PhotoStore {
     return file.readAsBytes();
   }
 
-  Future<Map<String, String>> exportReferencedPhotosBase64(
+  /// Exports referenced thumbnail files as raw binary bytes (zero base64 overhead).
+  Future<Map<String, Uint8List>> exportReferencedPhotosBytes(
     Iterable<String?> relPaths,
   ) async {
-    final out = <String, String>{};
+    final out = <String, Uint8List>{};
     for (final rel in relPaths) {
       if (rel == null || !PathGuard.isValidPhotoFilename(rel)) continue;
       if (out.containsKey(rel)) continue;
       final bytes = await readPhotoBytes(rel);
-      if (bytes != null && bytes.length <= maxPhotoBytes) {
-        out[rel] = base64Encode(bytes);
+      if (bytes != null && bytes.isNotEmpty && bytes.length <= maxPhotoBytes) {
+        out[rel] = bytes;
       }
     }
     return out;
   }
 
-  Future<void> restorePhotosBase64(Map<String, String> photos) async {
+  /// Restores raw binary thumbnail bytes atomically, skipping unsafe or oversized entries.
+  Future<void> restorePhotosBytes(Map<String, Uint8List> photos) async {
     for (final entry in photos.entries) {
       if (!PathGuard.isValidPhotoFilename(entry.key)) continue;
-      try {
-        final decoded = base64Decode(entry.value);
-        if (decoded.isNotEmpty && decoded.length <= maxPhotoBytes) {
-          await writeNamedBytes(entry.key, decoded);
-        }
-      } on FormatException {
-        // Skip corrupt individual image safely without blocking restore.
-      }
+      final bytes = entry.value;
+      if (bytes.isEmpty || bytes.length > maxPhotoBytes) continue;
+      await writeNamedBytes(entry.key, bytes);
     }
   }
 

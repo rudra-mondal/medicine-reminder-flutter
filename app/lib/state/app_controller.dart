@@ -545,28 +545,31 @@ class AppController extends ChangeNotifier {
     });
   }
 
-  /// Writes a rolling backup to `Documents/MedicineReminder/` immediately.
+  /// Writes a compressed `.medr` archive to `Documents/MedicineReminder/backups/`.
   Future<String?> exportBackupNow({bool manualTimestamp = false}) async {
     _autoBackupTimer?.cancel();
     _autoBackupTimer = null;
     final nowMs = clock.nowMs();
-    final (json, env) = await backupService.createBackupJson(exportedAtMs: nowMs);
+    final (archiveBytes, env) = await backupService.createMedrArchive(
+      exportedAtMs: nowMs,
+      appVersion: _appVersion.versionName,
+    );
     final filename = manualTimestamp
         ? PathGuard.safeExportFilename(
             'medicine_backup_${today.iso}_$nowMs',
-            'json',
+            'medr',
           )
-        : 'backup_latest.json';
-    final saved = await nativeBridge.saveDocumentFile(
-      subfolder: 'MedicineReminder',
+        : 'backup_latest.medr';
+    final saved = await nativeBridge.saveDocumentBytes(
+      subfolder: 'MedicineReminder/backups',
       filename: filename,
-      content: json,
-      mimeType: 'application/json',
+      bytes: archiveBytes,
+      mimeType: 'application/octet-stream',
     );
     if (saved != null) {
       final updated = _settings.copyWith(
         lastBackupAtMs: nowMs,
-        lastBackupChecksum: env.sha256,
+        lastBackupChecksum: env.dataSha256,
         lastBackupFileName: saved,
       );
       await repository.saveSettings(updated);
@@ -576,15 +579,22 @@ class AppController extends ChangeNotifier {
     return saved;
   }
 
-  Future<AppResult<void>> restoreFromJson(String rawJson) async {
-    final parsed = backupService.parseAndVerify(rawJson);
+  Future<AppResult<void>> restoreFromMedr({
+    required String filename,
+    required Uint8List archiveBytes,
+  }) async {
+    final parsed = backupService.parseAndVerifyMedr(
+      filename: filename,
+      archiveBytes: archiveBytes,
+      isBangla: l10n.isBangla,
+    );
     return parsed.when(
       err: (e) async => Err(e),
       ok: (env) async {
         File? rollbackFile;
         try {
           final appDir = await getApplicationSupportDirectory();
-          rollbackFile = File('${appDir.path}/pre_restore_rollback.json');
+          rollbackFile = File('${appDir.path}/pre_restore_rollback.medr');
         } on Object {
           rollbackFile = null;
         }
@@ -592,6 +602,7 @@ class AppController extends ChangeNotifier {
           env,
           safetyRollbackFile: rollbackFile,
           nowMs: clock.nowMs(),
+          appVersion: _appVersion.versionName,
         );
         if (applied.isOk) {
           await _reloadFromDb();

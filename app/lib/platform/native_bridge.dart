@@ -77,6 +77,13 @@ abstract class NativeBridge {
     required String mimeType,
   });
 
+  Future<String?> saveDocumentBytes({
+    required String subfolder,
+    required String filename,
+    required Uint8List bytes,
+    required String mimeType,
+  });
+
   Future<void> sendTestNotification();
 
   Future<void> previewFullScreenAlarm();
@@ -204,6 +211,28 @@ class MethodChannelNativeBridge implements NativeBridge {
   }
 
   @override
+  Future<String?> saveDocumentBytes({
+    required String subfolder,
+    required String filename,
+    required Uint8List bytes,
+    required String mimeType,
+  }) async {
+    try {
+      return await _channel.invokeMethod<String>(
+        'saveDocumentBytes',
+        <String, Object?>{
+          'subfolder': subfolder,
+          'filename': filename,
+          'bytes': bytes,
+          'mimeType': mimeType,
+        },
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
   Future<void> sendTestNotification() async {
     try {
       await _channel.invokeMethod<bool>('sendTestNotification');
@@ -261,6 +290,7 @@ class NoopNativeBridge implements NativeBridge {
   NoopNativeBridge();
 
   final List<String> savedDocuments = <String>[];
+  final Map<String, Uint8List> savedBinaryDocuments = <String, Uint8List>{};
   String? lastSnapshotJson;
   String? lastAlarmsJson;
   List<PendingNativeAction> queuedActions = <PendingNativeAction>[];
@@ -312,6 +342,19 @@ class NoopNativeBridge implements NativeBridge {
   }) async {
     savedDocuments.add('$subfolder/$filename');
     return 'Documents/$subfolder/$filename';
+  }
+
+  @override
+  Future<String?> saveDocumentBytes({
+    required String subfolder,
+    required String filename,
+    required Uint8List bytes,
+    required String mimeType,
+  }) async {
+    final key = '$subfolder/$filename';
+    savedDocuments.add(key);
+    savedBinaryDocuments[key] = bytes;
+    return 'Documents/$key';
   }
 
   @override

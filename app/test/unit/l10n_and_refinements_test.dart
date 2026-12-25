@@ -135,8 +135,11 @@ void main() {
       expect(notifications, greaterThanOrEqualTo(1));
 
       final svc = BackupService(repository: repo);
-      final (rawJson, _) = await svc.createBackupJson(exportedAtMs: 5000);
-      final parsed = svc.parseAndVerify(rawJson);
+      final (medrBytes, _) = await svc.createMedrArchive(exportedAtMs: 5000);
+      final parsed = svc.parseAndVerifyMedr(
+        filename: 'settings_test.medr',
+        archiveBytes: medrBytes,
+      );
       expect(parsed.isOk, isTrue);
       expect(parsed.valueOrNull!.payload.settings.localeCode, 'bn');
       expect(parsed.valueOrNull!.payload.settings.themeMode, 'dark');

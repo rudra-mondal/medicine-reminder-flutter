@@ -16,7 +16,11 @@ abstract final class InputValidator {
   static const int maxNagIntervalMinutes = 120;
   static const int minNagRepeats = 0;
   static const int maxNagRepeats = 12;
-  static const int maxBackupBytes = 10 * 1024 * 1024; // 10 MB anti-OOM cap
+  static const int maxBackupBytes = 10 * 1024 * 1024; // 10 MB uncompressed data.json cap
+  static const int maxMedrCompressedBytes = 15 * 1024 * 1024; // 15 MB compressed .medr cap
+  static const int maxMedrUncompressedTotalBytes = 25 * 1024 * 1024; // 25 MB zip-bomb cap
+  static const int maxMedrManifestBytes = 256 * 1024; // 256 KB manifest cap
+  static const int maxMedrEntries = 200; // manifest + data + up to 198 thumbnails
 
   static final RegExp _controlChars = RegExp(r'[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]');
 

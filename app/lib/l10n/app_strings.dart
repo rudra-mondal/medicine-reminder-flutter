@@ -266,16 +266,16 @@ class AppL10n {
   String get saveBackupNow =>
       isBangla ? 'এখনই ব্যাকআপ রাখুন' : 'Save Backup Now';
   String get saveBackupSubtitle => isBangla
-      ? 'ওষুধ, হিসাব ও ছবি অফলাইনে সেভ থাকে'
-      : 'Saves schedules, history & photos offline';
+      ? 'সব তথ্য ও ছবি কমপ্রেসড .medr ফাইলে সেভ থাকে'
+      : 'Saves schedules, history & photos in a compressed .medr file';
   String get restoreFromBackup =>
       isBangla ? 'ব্যাকআপ থেকে ফিরিয়ে আনুন' : 'Restore from Backup';
   String get restoreSubtitle => isBangla
-      ? 'অ্যাপ নতুন করে ইনস্টল করলে .json ফাইল বেছে নিন'
-      : 'Pick a saved .json file after reinstalling';
+      ? 'অ্যাপ নতুন করে ইনস্টল করলে .medr ফাইল বেছে নিন'
+      : 'Pick a saved .medr file after reinstalling';
   String get autoBackupHint => isBangla
-      ? 'প্রতিবার পরিবর্তনের পর Documents/MedicineReminder/ ফোল্ডারে সেভ হয়।'
-      : 'Auto-saved to Documents/MedicineReminder/ after every change.';
+      ? 'প্রতিবার পরিবর্তনের পর Documents/MedicineReminder/backups/ ফোল্ডারে সেভ হয়।'
+      : 'Auto-saved to Documents/MedicineReminder/backups/ after every change.';
   String lastSavedLabel(String formatted) =>
       isBangla ? 'শেষ সেভ: $formatted' : 'Last saved: $formatted';
   String get preferencesGroup => isBangla ? 'সাধারণ সেটিংস' : 'PREFERENCES';

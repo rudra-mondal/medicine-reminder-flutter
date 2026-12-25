@@ -1,6 +1,9 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+import '../../core/security/input_validator.dart';
+import '../../core/security/path_guard.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/date_formatters.dart';
 import '../../core/time/date_key.dart';
@@ -279,14 +282,58 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _pickAndRestoreBackup(BuildContext context) async {
     final l10n = controller.l10n;
     try {
-      final result = await FilePicker.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: <String>['json'],
-      );
-      final path = result.isEmpty ? null : result.first.path;
+      // Use FileType.any because Android 12+ SAF pickers often grey out unknown custom extensions like .medr.
+      // Strict `.medr` extension + ZIP magic + manifest + per-file SHA-256 verification runs immediately below.
+      final result = await FilePicker.pickFiles(type: FileType.any);
+      if (result.isEmpty) return;
+      final picked = result.first;
+      final path = picked.path;
       if (path == null) return;
-      final raw = await File(path).readAsString();
-      final verified = controller.backupService.parseAndVerify(raw);
+
+      final displayName =
+          picked.name.isNotEmpty ? picked.name : p.basename(path);
+      if (!PathGuard.isMedrFilename(displayName)) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text(
+                l10n.isBangla
+                    ? 'শুধু বৈধ .medr ব্যাকআপ ফাইল বেছে নিন।'
+                    : 'Only valid .medr backup files are supported.',
+              ),
+            ),
+          );
+        return;
+      }
+
+      final file = File(path);
+      final fileLen = await file.length();
+      if (fileLen > InputValidator.maxMedrCompressedBytes) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text(
+                l10n.isBangla
+                    ? 'ব্যাকআপ ফাইলটি 15 MB সীমার চেয়ে বড়।'
+                    : 'Backup file exceeds the 15 MB safety limit.',
+              ),
+            ),
+          );
+        return;
+      }
+
+      final archiveBytes = await file.readAsBytes();
+      final verified = controller.backupService.parseAndVerifyMedr(
+        filename: displayName,
+        archiveBytes: archiveBytes,
+        isBangla: l10n.isBangla,
+      );
       if (!context.mounted) return;
 
       await verified.when(
@@ -301,20 +348,23 @@ class SettingsScreen extends StatelessWidget {
             );
         },
         ok: (env) async {
-          final p = env.payload;
+          final payload = env.payload;
           final ok = await showConfirmDialog(
             context,
             title: l10n.isBangla ? 'ব্যাকআপ ফিরিয়ে আনবেন?' : 'Restore backup?',
             message: l10n.isBangla
-                ? 'পাওয়া গেছে: ${p.medicines.length}টি ওষুধ, ${p.doseLogs.length}টি হিসাব, ${p.photosBase64.length}টি ছবি। আগে বর্তমান ডেটার একটি নিরাপদ কপি রাখা হবে।'
-                : 'Found ${p.medicines.length} medicine(s), ${p.doseLogs.length} log(s), '
-                    '${p.overrides.length} one-day change(s), and ${p.photosBase64.length} photo(s).\n\n'
+                ? 'পাওয়া গেছে: ${payload.medicines.length}টি ওষুধ, ${payload.doseLogs.length}টি হিসাব, ${payload.photosBytes.length}টি ছবি। আগে বর্তমান ডেটার একটি নিরাপদ কপি রাখা হবে।'
+                : 'Found ${payload.medicines.length} medicine(s), ${payload.doseLogs.length} log(s), '
+                    '${payload.overrides.length} one-day change(s), and ${payload.photosBytes.length} photo(s).\n\n'
                     'A safety copy of your current data will be saved before restoring.',
             confirmLabel: l10n.restore,
             cancelLabel: l10n.cancel,
           );
           if (!ok || !context.mounted) return;
-          final applied = await controller.restoreFromJson(raw);
+          final applied = await controller.restoreFromMedr(
+            filename: displayName,
+            archiveBytes: archiveBytes,
+          );
           if (!context.mounted) return;
           applied.when(
             ok: (_) {

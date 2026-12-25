@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:typed_data';
+import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -142,31 +144,47 @@ void main() {
       await ctrl.saveMedicine(_med(id: 'm2', name: 'B'));
       await ctrl.saveMedicine(_med(id: 'm3', name: 'C'));
       await Future<void>.delayed(const Duration(milliseconds: 140));
-      expect(bridge.savedDocuments.length, 1);
+      expect(bridge.savedDocuments, <String>['MedicineReminder/backups/backup_latest.medr']);
+      expect(
+        bridge.savedBinaryDocuments['MedicineReminder/backups/backup_latest.medr']?.sublist(0, 4),
+        <int>[0x50, 0x4B, 0x03, 0x04],
+      );
     });
 
     test('BackupService deduplicates duplicate medicine IDs and drops empty IDs', () {
-      final payload = <String, Object?>{
-        'medicines': <Object?>[
-          _med(id: '', name: 'Empty').toJson(),
-          _med(id: 'dup', name: 'First').toJson(),
-          _med(id: 'dup', name: 'Second').toJson(),
-        ],
-        'overrides': const <Object?>[],
-        'doseLogs': const <Object?>[],
-        'settings': const AppSettings().toJson(),
-        'photosBase64': const <String, String>{},
-      };
-      final digest = sha256.convert(utf8.encode(jsonEncode(payload))).toString();
-      final raw = jsonEncode(<String, Object?>{
-        'format': BackupEnvelope.currentFormat,
-        'schemaVersion': 1,
-        'exportedAtMs': 1000,
-        'sha256': digest,
-        'payload': payload,
-      });
+      final dataBytes = Uint8List.fromList(
+        utf8.encode(
+          jsonEncode(<String, Object?>{
+            'medicines': <Object?>[
+              _med(id: '', name: 'Empty').toJson(),
+              _med(id: 'dup', name: 'First').toJson(),
+              _med(id: 'dup', name: 'Second').toJson(),
+            ],
+            'overrides': const <Object?>[],
+            'doseLogs': const <Object?>[],
+            'settings': const AppSettings().toJson(),
+          }),
+        ),
+      );
+      final manifestBytes = Uint8List.fromList(
+        utf8.encode(
+          jsonEncode(<String, Object?>{
+            'format': BackupEnvelope.currentFormat,
+            'schemaVersion': BackupEnvelope.currentSchemaVersion,
+            'dataSha256': sha256.convert(dataBytes).toString(),
+            'photoSha256s': const <String, String>{},
+          }),
+        ),
+      );
+      final archive = Archive()
+        ..addFile(ArchiveFile.bytes('manifest.json', manifestBytes))
+        ..addFile(ArchiveFile.bytes('data.json', dataBytes));
+      final medrBytes = ZipEncoder().encodeBytes(archive, level: DeflateLevel.bestCompression);
       final svc = BackupService(repository: InMemoryMedicineRepository());
-      final parsed = svc.parseAndVerify(raw);
+      final parsed = svc.parseAndVerifyMedr(
+        filename: 'dedup.medr',
+        archiveBytes: medrBytes,
+      );
       expect(parsed.isOk, isTrue);
       expect(parsed.valueOrNull!.payload.medicines.length, 1);
       expect(parsed.valueOrNull!.payload.medicines.first.name, 'First');

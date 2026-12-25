@@ -72,14 +72,31 @@ class MainActivity : FlutterActivity() {
                     }
                     "saveDocumentFile" -> {
                         val subfolder = call.argument<String>("subfolder") ?: "MedicineReminder"
-                        val filename = call.argument<String>("filename") ?: "backup.json"
+                        val filename = call.argument<String>("filename") ?: "export.txt"
                         val content = call.argument<String>("content") ?: ""
-                        val mimeType = call.argument<String>("mimeType") ?: "application/json"
-                        val savedName = saveToDocuments(subfolder, filename, content, mimeType)
+                        val mimeType = call.argument<String>("mimeType") ?: "text/plain"
+                        val savedName = saveBytesToDocuments(
+                            subfolder,
+                            filename,
+                            content.toByteArray(Charsets.UTF_8),
+                            mimeType,
+                        )
                         if (savedName != null) {
                             result.success(savedName)
                         } else {
                             result.error("IO_ERROR", "Could not save file to Documents/$subfolder", null)
+                        }
+                    }
+                    "saveDocumentBytes" -> {
+                        val subfolder = call.argument<String>("subfolder") ?: "MedicineReminder/backups"
+                        val filename = call.argument<String>("filename") ?: "backup_latest.medr"
+                        val bytes = call.argument<ByteArray>("bytes") ?: ByteArray(0)
+                        val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                        val savedName = saveBytesToDocuments(subfolder, filename, bytes, mimeType)
+                        if (savedName != null) {
+                            result.success(savedName)
+                        } else {
+                            result.error("IO_ERROR", "Could not save archive to Documents/$subfolder", null)
                         }
                     }
                     "sendTestNotification" -> {
@@ -174,17 +191,17 @@ class MainActivity : FlutterActivity() {
      * Scoped MediaStore write to `Documents/MedicineReminder/...` requiring zero broad storage permission.
      * Survives app uninstall & reinstall on Android 12!
      */
-    private fun saveToDocuments(
+    private fun saveBytesToDocuments(
         subfolder: String,
         filename: String,
-        content: String,
+        bytes: ByteArray,
         mimeType: String,
     ): String? {
         val safeName = filename
             .replace(Regex("\\.\\.+"), ".")
             .replace(Regex("[^a-zA-Z0-9._-]"), "_")
             .trimStart('.')
-            .ifBlank { "export.json" }
+            .ifBlank { "export.medr" }
         val safeSub = subfolder
             .replace("..", "")
             .replace(Regex("[^a-zA-Z0-9/_-]"), "")
@@ -216,7 +233,7 @@ class MainActivity : FlutterActivity() {
                     val out = resolver.openOutputStream(uri)
                         ?: throw java.io.IOException("Output stream unavailable")
                     out.use { stream ->
-                        stream.write(content.toByteArray(Charsets.UTF_8))
+                        stream.write(bytes)
                         stream.flush()
                     }
                     values.clear()
@@ -238,7 +255,7 @@ class MainActivity : FlutterActivity() {
                 )
                 if (!dir.exists()) dir.mkdirs()
                 val out = File(dir, safeName)
-                out.writeText(content, Charsets.UTF_8)
+                out.writeBytes(bytes)
                 out.absolutePath
             }
         } catch (_: Throwable) {

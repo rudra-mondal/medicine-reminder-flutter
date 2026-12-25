@@ -4,6 +4,7 @@ enum AppErrorCode {
   notFound,
   database,
   backupCorrupt,
+  backupInvalidExtension,
   backupChecksumMismatch,
   backupUnsupportedVersion,
   backupTooLarge,

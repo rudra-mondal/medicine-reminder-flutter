@@ -1,26 +1,31 @@
+import 'dart:typed_data';
 import 'app_settings.dart';
 import 'day_override.dart';
 import 'dose_log.dart';
 import 'medicine.dart';
 
-/// Complete versioned offline backup envelope with SHA-256 integrity checksum.
+/// Complete versioned `.medr` offline backup envelope with per-entry SHA-256 verification.
 class BackupEnvelope {
   const BackupEnvelope({
     required this.format,
     required this.schemaVersion,
+    required this.appVersion,
     required this.exportedAtMs,
-    required this.sha256,
+    required this.dataSha256,
+    required this.photoSha256s,
     required this.payload,
   });
 
-  static const String currentFormat =
-      'com.mondallabs.medicinereminder.backup';
-  static const int currentSchemaVersion = 1;
+  static const String currentFormat = 'com.mondallabs.medicinereminder.medr';
+  static const int currentSchemaVersion = 2;
+  static const String fileExtension = '.medr';
 
   final String format;
   final int schemaVersion;
+  final String appVersion;
   final int exportedAtMs;
-  final String sha256;
+  final String dataSha256;
+  final Map<String, String> photoSha256s;
   final BackupPayload payload;
 }
 
@@ -30,7 +35,7 @@ class BackupPayload {
     required this.overrides,
     required this.doseLogs,
     required this.settings,
-    this.photosBase64 = const <String, String>{},
+    this.photosBytes = const <String, Uint8List>{},
   });
 
   final List<Medicine> medicines;
@@ -38,14 +43,14 @@ class BackupPayload {
   final List<DoseLog> doseLogs;
   final AppSettings settings;
 
-  /// Map of safe validated photo filename -> base64 JPEG/PNG bytes.
-  final Map<String, String> photosBase64;
+  /// Raw binary thumbnail map (`med_<uuid>.jpg` -> bytes). Never base64-encoded!
+  final Map<String, Uint8List> photosBytes;
 
-  Map<String, Object?> toCanonicalJson() => <String, Object?>{
+  /// Structured `data.json` payload (strictly zero embedded photo bytes).
+  Map<String, Object?> toDataJson() => <String, Object?>{
         'medicines': medicines.map((m) => m.toJson()).toList(),
         'overrides': overrides.map((o) => o.toJson()).toList(),
         'doseLogs': doseLogs.map((l) => l.toJson()).toList(),
         'settings': settings.toJson(),
-        'photosBase64': photosBase64,
       };
 }

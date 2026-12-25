@@ -194,6 +194,23 @@ void main() {
       expect(PathGuard.isValidPhotoFilename('med_12345678.jpg\x00.txt'), isFalse);
       expect(PathGuard.isValidPhotoFilename('med_12345678.exe'), isFalse);
       expect(PathGuard.safeExportFilename('bad/name:*?.json', 'txt'), 'bad_name_json.txt');
+      expect(PathGuard.safeExportFilename('backup_2026', 'medr'), 'backup_2026.medr');
+      expect(PathGuard.isMedrFilename('backup_latest.medr'), isTrue);
+      expect(PathGuard.isMedrFilename('backup_latest.MEDR'), isTrue);
+      expect(PathGuard.isMedrFilename('backup_latest.json'), isFalse);
+      expect(PathGuard.isMedrFilename('backup_latest.zip'), isFalse);
+      expect(PathGuard.isMedrFilename('.medr'), isFalse);
+      expect(PathGuard.isSafeMedrEntryPath('manifest.json'), isTrue);
+      expect(PathGuard.isSafeMedrEntryPath('data.json'), isTrue);
+      expect(
+        PathGuard.isSafeMedrEntryPath('photos/med_550e8400-e29b-41d4-a716-446655440000.jpg'),
+        isTrue,
+      );
+      expect(PathGuard.isSafeMedrEntryPath('../manifest.json'), isFalse);
+      expect(PathGuard.isSafeMedrEntryPath('photos/../data.json'), isFalse);
+      expect(PathGuard.isSafeMedrEntryPath('photos/evil.exe'), isFalse);
+      expect(PathGuard.isSafeMedrEntryPath('/data.json'), isFalse);
+      expect(PathGuard.isSafeMedrEntryPath('extra.txt'), isFalse);
     });
   });
 }
