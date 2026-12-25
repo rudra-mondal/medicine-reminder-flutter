@@ -1,3 +1,4 @@
+import 'dart:ui' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz_data;
 import '../core/ids/notification_id.dart';
@@ -52,6 +53,8 @@ class NotificationService {
           importance: Importance.high,
           priority: Priority.high,
           icon: '@drawable/ic_stat_pill',
+          color: Color(0xFF0F213B),
+          largeIcon: DrawableResourceAndroidBitmap('ic_notif_brand'),
         ),
       );
       await _plugin.show(

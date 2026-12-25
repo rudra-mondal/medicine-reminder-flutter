@@ -285,6 +285,11 @@ class AppL10n {
   String get languageSubtitle => isBangla
       ? 'অ্যাপ, নোটিফিকেশন ও উইজেট সব বাংলায় চলবে'
       : 'Applies to app, reminders & home widgets';
+  String get themeLabel => isBangla ? 'থিম' : 'Theme';
+  String get themeLight => isBangla ? 'লাইট' : 'Light';
+  String get themeDark => isBangla ? 'ডার্ক' : 'Dark';
+  String get switchToDark => isBangla ? 'ডার্ক থিমে যান' : 'Switch to dark theme';
+  String get switchToLight => isBangla ? 'লাইট থিমে যান' : 'Switch to light theme';
   String appVersionFooter(String version, String build) =>
       isBangla ? 'অ্যাপ ভার্সন $version ($build)' : 'App Version $version ($build)';
 

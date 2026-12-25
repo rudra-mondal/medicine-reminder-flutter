@@ -26,6 +26,8 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final ctrl = widget.controller;
     final l10n = ctrl.l10n;
     final active = ctrl.activeMedicines;
@@ -35,7 +37,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
         onPressed: widget.onAddMedicine,
-        backgroundColor: AppColors.teal,
+        backgroundColor: p.teal,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add_rounded),
         label: Text(l10n.addBtn),
@@ -56,7 +58,7 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
                   FilterChip(
                     label: Text('${l10n.archived} (${archived.length})'),
                     selected: _showArchived,
-                    selectedColor: AppColors.slateSoft,
+                    selectedColor: isDark ? p.border : p.slateSoft,
                     onSelected: (v) => setState(() => _showArchived = v),
                   ),
               ],
@@ -71,9 +73,9 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
               Container(
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
-                  color: AppColors.surface,
+                  color: p.surface,
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: p.border),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -140,6 +142,7 @@ class _MedicineListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     final l10n = controller.l10n;
     final timesLabel =
         medicine.doseTimes.map((t) => t.format12h()).join(', ');
@@ -150,10 +153,10 @@ class _MedicineListCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: p.surface,
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
-            color: medicine.isPaused ? AppColors.borderStrong : AppColors.border,
+            color: medicine.isPaused ? p.borderStrong : p.border,
           ),
         ),
         child: Column(
@@ -203,25 +206,25 @@ class _MedicineListCard extends StatelessWidget {
               children: <Widget>[
                 _InfoTag(
                   label: l10n.cadenceLabel(medicine),
-                  bg: AppColors.tealSoft,
-                  fg: AppColors.tealDark,
+                  bg: p.tealSoft,
+                  fg: p.tealDark,
                 ),
                 _InfoTag(
                   label: timesLabel,
-                  bg: AppColors.surfaceMuted,
-                  fg: AppColors.inkSecondary,
+                  bg: p.surfaceMuted,
+                  fg: p.inkSecondary,
                 ),
                 if (medicine.isPaused && !isArchived)
                   _InfoTag(
                     label: l10n.paused,
-                    bg: AppColors.amberSoft,
-                    fg: AppColors.amber,
+                    bg: p.amberSoft,
+                    fg: p.amber,
                   ),
                 if (medicine.alertPolicy.notifyFullScreen)
                   _InfoTag(
                     label: l10n.alarmTag,
-                    bg: AppColors.redSoft,
-                    fg: AppColors.red,
+                    bg: p.redSoft,
+                    fg: p.red,
                   ),
               ],
             ),
@@ -248,7 +251,7 @@ class _MedicineListCard extends StatelessWidget {
                     },
                     icon: const Icon(Icons.delete_forever_rounded, size: 18),
                     label: Text(l10n.delete),
-                    style: TextButton.styleFrom(foregroundColor: AppColors.red),
+                    style: TextButton.styleFrom(foregroundColor: p.red),
                   ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
@@ -297,7 +300,7 @@ class _MedicineListCard extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.of(ctx).surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Text(medicine.name),
         content: Column(

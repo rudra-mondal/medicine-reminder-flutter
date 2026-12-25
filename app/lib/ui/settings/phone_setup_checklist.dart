@@ -164,6 +164,7 @@ class PhoneSetupChecklistScreen extends StatelessWidget {
         final bn = l10n.isBangla;
         final guide = resolveVendorGuide(h.manufacturer, l10n);
 
+        final p = AppColors.of(context);
         return Scaffold(
           appBar: AppBar(title: Text(l10n.phoneChecklistTitle)),
           body: ListView(
@@ -172,25 +173,25 @@ class PhoneSetupChecklistScreen extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: AppColors.tealSoft,
+                  color: p.tealSoft,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.teal.withValues(alpha: 0.3)),
+                  border: Border.all(color: p.teal.withValues(alpha: 0.3)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
                       '${guide.brandLabel} • ${h.model} (API ${h.sdkInt})',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: AppColors.tealDark,
+                        color: p.tealDark,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       guide.intro,
-                      style: const TextStyle(fontSize: 13, color: AppColors.inkSecondary),
+                      style: TextStyle(fontSize: 13, color: p.inkSecondary),
                     ),
                   ],
                 ),
@@ -335,15 +336,16 @@ class _CheckStepCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: statusOk
-              ? AppColors.emerald.withValues(alpha: 0.4)
-              : AppColors.amber.withValues(alpha: 0.4),
+              ? p.emerald.withValues(alpha: 0.4)
+              : p.amber.withValues(alpha: 0.4),
         ),
       ),
       child: Column(
@@ -353,7 +355,7 @@ class _CheckStepCard extends StatelessWidget {
             children: <Widget>[
               Icon(
                 statusOk ? Icons.check_circle_rounded : Icons.warning_rounded,
-                color: statusOk ? AppColors.emerald : AppColors.amber,
+                color: statusOk ? p.emerald : p.amber,
                 size: 22,
               ),
               const SizedBox(width: 8),
@@ -391,12 +393,13 @@ class _ManualStepCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,7 +408,7 @@ class _ManualStepCard extends StatelessWidget {
             children: <Widget>[
               Checkbox(
                 value: checked,
-                activeColor: AppColors.emerald,
+                activeColor: p.emerald,
                 onChanged: (_) => onToggle(),
               ),
               Expanded(

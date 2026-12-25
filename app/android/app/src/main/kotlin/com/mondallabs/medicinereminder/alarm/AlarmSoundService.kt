@@ -83,6 +83,7 @@ class AlarmSoundService : Service() {
         }
         val notif = builder
             .setSmallIcon(R.drawable.ic_stat_pill)
+            .setColor(0xFF0F213B.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setOngoing(true)

@@ -2,10 +2,22 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <!-- Clean monochrome capsule pill icon for Android status bar / notification smallIcon -->
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M4.22,11.29l7.07,-7.07c2.34,-2.34 6.14,-2.34 8.49,0c2.34,2.34 2.34,6.14 0,8.49l-7.07,7.07c-2.34,2.34 -6.14,2.34 -8.49,0C1.88,17.43 1.88,13.63 4.22,11.29zM14.12,14.12l4.24,-4.24c1.17,-1.17 1.17,-3.07 0,-4.24c-1.17,-1.17 -3.07,-1.17 -4.24,0L9.88,9.88L14.12,14.12z" />
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <!-- Approved Concept F (Diagonal Tablet, 7.5u hollow cap) monochrome status bar icon -->
+    <group
+        android:pivotX="128.20"
+        android:pivotY="125.00"
+        android:translateX="-0.20"
+        android:translateY="3.00"
+        android:scaleX="1.0250"
+        android:scaleY="1.0250">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M 35.47 95.2 A 33.2 33.2 0 0 1 81.77 141.5 Z M 73.99 149.28 A 33.2 33.2 0 0 1 27.69 102.98 Z M 97.65 148.19 L 136.47 109.37 L 177.63 150.53 L 138.81 189.35 A 29.1 29.1 0 0 1 97.65 148.19 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M 146.37 99.47 L 185.19 60.65 A 29.1 29.1 0 0 1 226.35 101.81 L 187.53 140.63 Z M 156.56 99.47 L 190.28 65.74 A 21.9 21.9 0 0 1 221.26 96.72 L 187.53 130.44 Z" />
+    </group>
 </vector>

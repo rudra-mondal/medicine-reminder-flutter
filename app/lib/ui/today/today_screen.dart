@@ -4,6 +4,7 @@ import '../../domain/models/dose_log.dart';
 import '../../domain/models/dose_slot.dart';
 import '../../l10n/app_strings.dart';
 import '../../state/app_controller.dart';
+import '../common/brand_mark.dart';
 import 'dose_action_card.dart';
 
 /// Primary Mom-friendly Today screen: unmistakable status hero + fast 2s feedback toasts.
@@ -25,6 +26,8 @@ class TodayScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
+    final isDark = controller.settings.isDarkMode;
     final l10n = controller.l10n;
     final today = controller.today;
     final tomorrow = today.addDays(1);
@@ -34,38 +37,76 @@ class TodayScreen extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
           children: <Widget>[
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
+                BrandMark(
+                  height: 40,
+                  tightBounds: true,
+                  reversedThin: isDark,
+                  tabletColor: isDark ? BrandColors.peach : BrandColors.coral,
+                  capsuleColor: isDark ? Colors.white : BrandColors.navy,
+                  hollowColor: isDark ? Colors.white : BrandColors.navySlate,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      Text(
-                        l10n.fullDate(today),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.tealDark,
-                            ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          l10n.appName,
+                          maxLines: 1,
+                          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                fontFamily: 'PlusJakartaSans',
+                                fontWeight: FontWeight.w700,
+                                fontSize: 22,
+                                letterSpacing: -0.5,
+                                height: 1.08,
+                                color: p.wordmark,
+                              ),
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        l10n.appName,
-                        style: Theme.of(context).textTheme.headlineMedium,
+                        l10n.fullDate(today),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              height: 1.15,
+                              color: p.inkSecondary,
+                            ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 IconButton.filledTonal(
-                  onPressed: onOpenCalendar,
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                    controller.updateSettings(
+                      controller.settings.copyWith(
+                        themeMode: isDark ? 'light' : 'dark',
+                      ),
+                    );
+                  },
                   style: IconButton.styleFrom(
-                    backgroundColor: AppColors.tealSoft,
-                    foregroundColor: AppColors.tealDark,
-                    minimumSize: const Size(48, 48),
+                    backgroundColor: p.toggleBg,
+                    foregroundColor: p.toggleFg,
+                    minimumSize: const Size(44, 44),
                   ),
-                  icon: const Icon(Icons.calendar_month_rounded),
-                  tooltip: l10n.navCalendar,
+                  icon: Icon(
+                    isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                    size: 22,
+                  ),
+                  tooltip: isDark ? l10n.switchToLight : l10n.switchToDark,
                 ),
               ],
             ),
@@ -211,59 +252,60 @@ class _HeroStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     final (bg, border, fg, icon, title, subtitle) = switch (summary.status) {
       DayStatus.allTaken => (
-          AppColors.emeraldSoft,
-          AppColors.emerald.withValues(alpha: 0.35),
-          AppColors.emeraldDark,
+          p.emeraldSoft,
+          p.emerald.withValues(alpha: 0.35),
+          p.emeraldDark,
           Icons.check_circle_rounded,
           l10n.heroAllDoneTitle,
           l10n.heroAllDoneSubtitle,
         ),
       DayStatus.restDay => (
-          AppColors.slateSoft,
-          AppColors.borderStrong,
-          AppColors.slate,
+          p.slateSoft,
+          p.borderStrong,
+          p.slate,
           Icons.spa_rounded,
           l10n.heroRestTitle,
           l10n.heroRestSubtitle,
         ),
       DayStatus.paused => (
-          AppColors.slateSoft,
-          AppColors.borderStrong,
-          AppColors.slate,
+          p.slateSoft,
+          p.borderStrong,
+          p.slate,
           Icons.pause_circle_rounded,
           l10n.heroPausedTitle,
           l10n.heroPausedSubtitle,
         ),
       DayStatus.overdue || DayStatus.missed => (
-          AppColors.amberSoft,
-          AppColors.amber.withValues(alpha: 0.4),
-          AppColors.amber,
+          p.amberSoft,
+          p.amber.withValues(alpha: 0.4),
+          p.amber,
           Icons.notifications_active_rounded,
           l10n.heroOverdueTitle,
           l10n.pendingWaiting(summary.pendingCount),
         ),
       DayStatus.skipped => (
-          AppColors.slateSoft,
-          AppColors.borderStrong,
-          AppColors.slate,
+          p.slateSoft,
+          p.borderStrong,
+          p.slate,
           Icons.skip_next_rounded,
           l10n.heroSkippedTitle,
           l10n.heroAllSkippedSubtitle,
         ),
       DayStatus.empty => (
-          AppColors.tealSoft,
-          AppColors.teal.withValues(alpha: 0.28),
-          AppColors.tealDark,
+          p.tealSoft,
+          p.teal.withValues(alpha: 0.28),
+          p.tealDark,
           Icons.medication_rounded,
           l10n.heroEmptyTitle,
           l10n.heroEmptySubtitle,
         ),
       DayStatus.takeToday || DayStatus.partial || DayStatus.upcomingTake => (
-          AppColors.tealSoft,
-          AppColors.teal.withValues(alpha: 0.35),
-          AppColors.tealDark,
+          p.tealSoft,
+          p.teal.withValues(alpha: 0.35),
+          p.tealDark,
           Icons.medication_rounded,
           l10n.heroTakeTodayTitle,
           l10n.remainingDoses(summary.pendingCount, summary.totalCount),
@@ -284,7 +326,7 @@ class _HeroStatusBanner extends StatelessWidget {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: p.heroIconBg,
               borderRadius: BorderRadius.circular(18),
             ),
             child: Icon(icon, color: fg, size: 32),
@@ -305,7 +347,7 @@ class _HeroStatusBanner extends StatelessWidget {
                 Text(
                   subtitle,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: AppColors.inkSecondary,
+                        color: p.inkSecondary,
                         height: 1.38,
                       ),
                 ),
@@ -331,6 +373,7 @@ class _TomorrowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     final isRest = tomorrowSummary.totalCount == 0;
     final label = tomorrowSummary.status == DayStatus.paused
         ? l10n.tomorrowPaused()
@@ -344,15 +387,15 @@ class _TomorrowCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: p.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: p.border),
         ),
         child: Row(
           children: <Widget>[
             Icon(
               isRest ? Icons.bedtime_outlined : Icons.event_available_rounded,
-              color: isRest ? AppColors.slate : AppColors.teal,
+              color: isRest ? p.slate : p.tealDark,
               size: 20,
             ),
             const SizedBox(width: 10),
@@ -360,11 +403,11 @@ class _TomorrowCard extends StatelessWidget {
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: isRest ? AppColors.slate : AppColors.ink,
+                      color: isRest ? p.slate : p.ink,
                     ),
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.inkMuted),
+            Icon(Icons.chevron_right_rounded, color: p.inkMuted),
           ],
         ),
       ),
@@ -385,12 +428,13 @@ class _EmptyStarterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -427,6 +471,7 @@ class _WeekPreviewStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     final l10n = controller.l10n;
     final start = controller.today.weekStartFor(controller.settings.weekStartDay);
     final days = controller.summariesForRange(start, start.addDays(6));
@@ -437,9 +482,9 @@ class _WeekPreviewStrip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: p.surface,
           borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AppColors.border),
+          border: Border.all(color: p.border),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -455,30 +500,30 @@ class _WeekPreviewStrip extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         color: d.date == controller.today
-                            ? AppColors.tealSoft
-                            : AppColors.canvas,
+                            ? p.tealSoft
+                            : p.canvas,
                         borderRadius: BorderRadius.circular(12),
                         border: d.date == controller.today
-                            ? Border.all(color: AppColors.teal, width: 1.4)
+                            ? Border.all(color: p.teal, width: 1.4)
                             : null,
                       ),
                       child: Column(
                         children: <Widget>[
                           Text(
                             l10n.weekdayCompact2(d.date.weekday),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.inkMuted,
+                              color: p.inkMuted,
                             ),
                           ),
                           const SizedBox(height: 4),
                           Text(
                             '${d.date.day}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.ink,
+                              color: p.ink,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -490,10 +535,10 @@ class _WeekPreviewStrip extends StatelessWidget {
                                     : Icons.remove_rounded),
                             size: 12,
                             color: d.status == DayStatus.allTaken
-                                ? AppColors.emerald
+                                ? p.emerald
                                 : (d.totalCount > 0
-                                    ? AppColors.teal
-                                    : AppColors.slate.withValues(alpha: 0.45)),
+                                    ? p.tealDark
+                                    : p.slate.withValues(alpha: 0.45)),
                           ),
                         ],
                       ),

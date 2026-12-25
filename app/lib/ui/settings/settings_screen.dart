@@ -15,6 +15,7 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     final s = controller.settings;
     final l10n = controller.l10n;
     final v = controller.appVersion;
@@ -36,10 +37,10 @@ class SettingsScreen extends StatelessWidget {
               title: l10n.settingsReliabilityGroup,
               children: <Widget>[
                 ListTile(
-                  leading: const _LeadingIcon(
+                  leading: _LeadingIcon(
                     icon: Icons.verified_user_rounded,
-                    color: AppColors.emerald,
-                    bg: AppColors.emeraldSoft,
+                    color: p.emerald,
+                    bg: p.emeraldSoft,
                   ),
                   title: Text(l10n.phoneChecklistTitle),
                   subtitle: Text(l10n.phoneChecklistSubtitle),
@@ -65,10 +66,10 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
                 ListTile(
-                  leading: const _LeadingIcon(
+                  leading: _LeadingIcon(
                     icon: Icons.save_alt_rounded,
-                    color: AppColors.teal,
-                    bg: AppColors.tealSoft,
+                    color: p.tealDark,
+                    bg: p.tealSoft,
                   ),
                   title: Text(l10n.saveBackupNow),
                   subtitle: Text(l10n.saveBackupSubtitle),
@@ -96,10 +97,10 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const Divider(indent: 68),
                 ListTile(
-                  leading: const _LeadingIcon(
+                  leading: _LeadingIcon(
                     icon: Icons.upload_file_rounded,
-                    color: AppColors.indigo,
-                    bg: AppColors.indigoSoft,
+                    color: p.indigo,
+                    bg: p.indigoSoft,
                   ),
                   title: Text(l10n.restoreFromBackup),
                   subtitle: Text(l10n.restoreSubtitle),
@@ -116,12 +117,68 @@ class SettingsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          _LeadingIcon(
+                            icon: s.isDarkMode
+                                ? Icons.dark_mode_rounded
+                                : Icons.light_mode_rounded,
+                            color: p.toggleFg,
+                            bg: p.toggleBg,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              l10n.themeLabel,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: p.ink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          segments: <ButtonSegment<String>>[
+                            ButtonSegment<String>(
+                              value: 'light',
+                              icon: const Icon(Icons.light_mode_rounded, size: 17),
+                              label: Text(l10n.themeLight),
+                            ),
+                            ButtonSegment<String>(
+                              value: 'dark',
+                              icon: const Icon(Icons.dark_mode_rounded, size: 17),
+                              label: Text(l10n.themeDark),
+                            ),
+                          ],
+                          selected: <String>{s.isDarkMode ? 'dark' : 'light'},
+                          onSelectionChanged: (sel) {
+                            ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                            controller.updateSettings(
+                              s.copyWith(themeMode: sel.first),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
                       Text(
                         l10n.weekStartsOn,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.ink,
+                          color: p.ink,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -156,10 +213,10 @@ class SettingsScreen extends StatelessWidget {
                     children: <Widget>[
                       Row(
                         children: <Widget>[
-                          const _LeadingIcon(
+                          _LeadingIcon(
                             icon: Icons.translate_rounded,
-                            color: AppColors.teal,
-                            bg: AppColors.tealSoft,
+                            color: p.tealDark,
+                            bg: p.tealSoft,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -168,10 +225,10 @@ class SettingsScreen extends StatelessWidget {
                               children: <Widget>[
                                 Text(
                                   l10n.languageLabel,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
-                                    color: AppColors.ink,
+                                    color: p.ink,
                                   ),
                                 ),
                                 Text(
@@ -314,11 +371,12 @@ class _MenuGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,11 +385,11 @@ class _MenuGroup extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
             child: Text(
               title,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.7,
-                color: AppColors.inkMuted,
+                color: p.inkMuted,
               ),
             ),
           ),

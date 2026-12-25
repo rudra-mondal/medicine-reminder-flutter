@@ -129,8 +129,9 @@ void main() {
 
       var notifications = 0;
       ctrl.addListener(() => notifications++);
-      await ctrl.updateSettings(const AppSettings(localeCode: 'bn'));
+      await ctrl.updateSettings(const AppSettings(localeCode: 'bn', themeMode: 'dark'));
       expect(ctrl.l10n.isBangla, isTrue);
+      expect(ctrl.settings.isDarkMode, isTrue);
       expect(notifications, greaterThanOrEqualTo(1));
 
       final svc = BackupService(repository: repo);
@@ -138,6 +139,9 @@ void main() {
       final parsed = svc.parseAndVerify(rawJson);
       expect(parsed.isOk, isTrue);
       expect(parsed.valueOrNull!.payload.settings.localeCode, 'bn');
+      expect(parsed.valueOrNull!.payload.settings.themeMode, 'dark');
+      expect(AppSettings.fromJson(const <String, Object?>{}).themeMode, 'light');
+      expect(AppSettings.fromJson(const <String, Object?>{'themeMode': 'invalid'}).themeMode, 'light');
     });
 
     test('PhotoStore.pruneOrphanPhotos deletes unreferenced files and protects active/archived photos', () async {

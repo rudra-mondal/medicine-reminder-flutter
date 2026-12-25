@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -154,14 +155,19 @@ class MainActivity : FlutterActivity() {
             @Suppress("DEPRECATION")
             Notification.Builder(this)
         }
-        val notif = builder
+        val notifBuilder = builder
             .setSmallIcon(R.drawable.ic_stat_pill)
             .setContentTitle(title)
             .setContentText(body)
             .setAutoCancel(true)
-            .setColor(0xFF0D7C72.toInt())
-            .build()
-        nm.notify(102, notif)
+            .setColor(0xFF0F213B.toInt())
+        try {
+            notifBuilder.setLargeIcon(
+                BitmapFactory.decodeResource(resources, R.drawable.ic_notif_brand),
+            )
+        } catch (_: Throwable) {
+        }
+        nm.notify(102, notifBuilder.build())
     }
 
     /**

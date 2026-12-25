@@ -21,15 +21,16 @@ class AdherenceRingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     final pct = summary.adherencePercent;
     final rate = summary.adherenceRate;
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,6 +69,10 @@ class AdherenceRingCard extends StatelessWidget {
                   painter: _RingPainter(
                     progress: rate ?? 0,
                     hasData: rate != null,
+                    trackColor: p.surfaceMuted,
+                    goodColor: p.emerald,
+                    midColor: p.amber,
+                    lowColor: p.red,
                   ),
                   child: Center(
                     child: Column(
@@ -75,18 +80,18 @@ class AdherenceRingCard extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           pct == null ? '—' : '$pct%',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.ink,
+                            color: p.ink,
                           ),
                         ),
                         Text(
                           pct == null ? l10n.noDueLabel : l10n.statTaken,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: AppColors.inkMuted,
+                            color: p.inkMuted,
                           ),
                         ),
                       ],
@@ -99,25 +104,25 @@ class AdherenceRingCard extends StatelessWidget {
                 child: Column(
                   children: <Widget>[
                     _StatRow(
-                      dotColor: AppColors.emerald,
+                      dotColor: p.emerald,
                       label: l10n.statTaken,
                       value: '${summary.takenCount}',
                     ),
                     const SizedBox(height: 6),
                     _StatRow(
-                      dotColor: AppColors.red,
+                      dotColor: p.red,
                       label: l10n.statMissed,
                       value: '${summary.missedCount}',
                     ),
                     const SizedBox(height: 6),
                     _StatRow(
-                      dotColor: AppColors.slate,
+                      dotColor: p.slate,
                       label: l10n.statSkipped,
                       value: '${summary.skippedCount}',
                     ),
                     const SizedBox(height: 6),
                     _StatRow(
-                      dotColor: AppColors.teal,
+                      dotColor: p.teal,
                       label: l10n.statRestDays,
                       value: '${summary.restDayCount}',
                     ),
@@ -132,7 +137,7 @@ class AdherenceRingCard extends StatelessWidget {
               Expanded(
                 child: _StreakChip(
                   icon: Icons.local_fire_department_rounded,
-                  iconColor: AppColors.amber,
+                  iconColor: p.amber,
                   label: l10n.currentStreak,
                   value: l10n.daysCount(summary.currentStreak),
                 ),
@@ -141,7 +146,7 @@ class AdherenceRingCard extends StatelessWidget {
               Expanded(
                 child: _StreakChip(
                   icon: Icons.emoji_events_rounded,
-                  iconColor: AppColors.emerald,
+                  iconColor: p.emerald,
                   label: l10n.bestStreak,
                   value: l10n.daysCount(summary.bestStreak),
                 ),
@@ -171,19 +176,19 @@ class AdherenceRingCard extends StatelessWidget {
                       m.medicineName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.ink,
+                        color: p.ink,
                       ),
                     ),
                   ),
                   Text(
                     m.adherencePercent == null ? '—' : '${m.adherencePercent}%',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.inkSecondary,
+                      color: p.inkSecondary,
                     ),
                   ),
                 ],
@@ -194,7 +199,7 @@ class AdherenceRingCard extends StatelessWidget {
                 child: LinearProgressIndicator(
                   value: m.adherenceRate ?? 0,
                   minHeight: 7,
-                  backgroundColor: AppColors.surfaceMuted,
+                  backgroundColor: p.surfaceMuted,
                   valueColor: AlwaysStoppedAnimation<Color>(Color(m.colorHex)),
                 ),
               ),
@@ -220,6 +225,7 @@ class _StatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     return Row(
       children: <Widget>[
         Container(
@@ -231,19 +237,19 @@ class _StatRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: AppColors.inkSecondary,
+              color: p.inkSecondary,
             ),
           ),
         ),
         Text(
           value,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: AppColors.ink,
+            color: p.ink,
           ),
         ),
       ],
@@ -266,12 +272,13 @@ class _StreakChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.canvas,
+        color: p.canvas,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: p.border),
       ),
       child: Row(
         children: <Widget>[
@@ -283,18 +290,18 @@ class _StreakChip extends StatelessWidget {
               children: <Widget>[
                 Text(
                   label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.inkMuted,
+                    color: p.inkMuted,
                   ),
                 ),
                 Text(
                   value,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.ink,
+                    color: p.ink,
                   ),
                 ),
               ],
@@ -307,10 +314,21 @@ class _StreakChip extends StatelessWidget {
 }
 
 class _RingPainter extends CustomPainter {
-  const _RingPainter({required this.progress, required this.hasData});
+  const _RingPainter({
+    required this.progress,
+    required this.hasData,
+    required this.trackColor,
+    required this.goodColor,
+    required this.midColor,
+    required this.lowColor,
+  });
 
   final double progress;
   final bool hasData;
+  final Color trackColor;
+  final Color goodColor;
+  final Color midColor;
+  final Color lowColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -320,7 +338,7 @@ class _RingPainter extends CustomPainter {
     final trackPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 10
-      ..color = AppColors.surfaceMuted
+      ..color = trackColor
       ..strokeCap = StrokeCap.round;
 
     canvas.drawCircle(center, radius, trackPaint);
@@ -328,8 +346,8 @@ class _RingPainter extends CustomPainter {
     if (!hasData || progress <= 0) return;
 
     final sweepColor = progress >= 0.85
-        ? AppColors.emerald
-        : (progress >= 0.6 ? AppColors.amber : AppColors.red);
+        ? goodColor
+        : (progress >= 0.6 ? midColor : lowColor);
     final arcPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 10
@@ -347,5 +365,10 @@ class _RingPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RingPainter old) =>
-      old.progress != progress || old.hasData != hasData;
+      old.progress != progress ||
+      old.hasData != hasData ||
+      old.trackColor != trackColor ||
+      old.goodColor != goodColor ||
+      old.midColor != midColor ||
+      old.lowColor != lowColor;
 }

@@ -83,9 +83,9 @@ object WidgetRenderer {
         "paused" -> Triple(R.drawable.widget_bg_slate, s(snap, "badgePause", "PAUSE"), "#4B6360")
         "overdue", "missed" -> Triple(R.drawable.widget_bg_amber, s(snap, "badgeDue", "DUE!"), "#9A5B02")
         "partial", "takeToday", "upcomingTake" ->
-            Triple(R.drawable.widget_bg_teal, s(snap, "badgeTake", "TAKE"), "#085C54")
+            Triple(R.drawable.widget_bg_teal, s(snap, "badgeTake", "TAKE"), "#0F213B")
         "skipped" -> Triple(R.drawable.widget_bg_slate, s(snap, "badgeSkip", "SKIP"), "#4B6360")
-        else -> Triple(R.drawable.widget_bg_card, s(snap, "badgeOpen", "OPEN"), "#0D7C72")
+        else -> Triple(R.drawable.widget_bg_card, s(snap, "badgeOpen", "OPEN"), "#1F3F6B")
     }
 
     private fun updateBadgeWidgets(
@@ -139,7 +139,7 @@ object WidgetRenderer {
         val total = snap?.optInt("todayTotal", 0) ?: 0
 
         val (bgRes, headline, headlineColor) = when {
-            staleDay -> Triple(R.drawable.widget_bg_card, s(snap, "newDay", "NEW DAY"), "#0D7C72")
+            staleDay -> Triple(R.drawable.widget_bg_card, s(snap, "newDay", "NEW DAY"), "#1F3F6B")
             status == "allTaken" -> Triple(R.drawable.widget_bg_emerald, s(snap, "allDone", "ALL DONE ✓"), "#07724E")
             status == "restDay" -> Triple(R.drawable.widget_bg_slate, s(snap, "restDay", "REST DAY"), "#4B6360")
             status == "paused" -> Triple(R.drawable.widget_bg_slate, s(snap, "paused", "PAUSED"), "#4B6360")
@@ -147,8 +147,8 @@ object WidgetRenderer {
                 Triple(R.drawable.widget_bg_amber, s(snap, "doseDue", "DOSE DUE"), "#9A5B02")
             status == "skipped" -> Triple(R.drawable.widget_bg_slate, s(snap, "skipped", "SKIPPED"), "#4B6360")
             status == "takeToday" || status == "partial" ->
-                Triple(R.drawable.widget_bg_teal, s(snap, "takeToday", "TAKE TODAY"), "#085C54")
-            else -> Triple(R.drawable.widget_bg_card, s(snap, "setUp", "SET UP"), "#0D7C72")
+                Triple(R.drawable.widget_bg_teal, s(snap, "takeToday", "TAKE TODAY"), "#0F213B")
+            else -> Triple(R.drawable.widget_bg_card, s(snap, "setUp", "SET UP"), "#1F3F6B")
         }
 
         for (id in ids) {
@@ -275,7 +275,7 @@ object WidgetRenderer {
                             when {
                                 isTaken -> "#0E9F6E"
                                 isSkipped -> "#5A6B73"
-                                else -> "#0D7C72"
+                                else -> "#1F3F6B"
                             },
                         ),
                     )
@@ -354,7 +354,7 @@ object WidgetRenderer {
                     "allTaken" -> Pair("✓", "#0E9F6E")
                     "missed" -> Pair("•", "#C81E1E")
                     "overdue", "partial" -> Pair("•", "#C27803")
-                    "takeToday", "upcomingTake" -> Pair("●", "#0D7C72")
+                    "takeToday", "upcomingTake" -> Pair("●", "#1F3F6B")
                     "skipped" -> Pair("↷", "#5A6B73")
                     else -> Pair("—", "#9AAAB0")
                 }

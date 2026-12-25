@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <!-- Approved Concept F (Midnight Navy & Coral on-dark mark) for AlarmAlertActivity fallback -->
+    <group
+        android:pivotX="128.20"
+        android:pivotY="125.00"
+        android:translateX="-0.20"
+        android:translateY="3.00"
+        android:scaleX="1.0080"
+        android:scaleY="1.0080">
+        <path
+            android:fillColor="#FFFFB199"
+            android:pathData="M 35.47 95.2 A 33.2 33.2 0 0 1 81.77 141.5 Z M 73.99 149.28 A 33.2 33.2 0 0 1 27.69 102.98 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M 97.65 148.19 L 136.47 109.37 L 177.63 150.53 L 138.81 189.35 A 29.1 29.1 0 0 1 97.65 148.19 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M 146.37 99.47 L 185.19 60.65 A 29.1 29.1 0 0 1 226.35 101.81 L 187.53 140.63 Z M 156.56 99.47 L 190.28 65.74 A 21.9 21.9 0 0 1 221.26 96.72 L 187.53 130.44 Z" />
+    </group>
+</vector>

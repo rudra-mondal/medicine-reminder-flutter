@@ -119,25 +119,31 @@ Future<bool> showConfirmDialog(
 }) async {
   final result = await showDialog<bool>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: Text(title, style: Theme.of(ctx).textTheme.titleLarge),
-      content: Text(message, style: Theme.of(ctx).textTheme.bodyMedium),
-      actions: <Widget>[
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(cancelLabel),
-        ),
-        FilledButton(
-          style: destructive
-              ? FilledButton.styleFrom(backgroundColor: AppColors.red)
-              : null,
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(confirmLabel),
-        ),
-      ],
-    ),
+    builder: (ctx) {
+      final p = AppColors.of(ctx);
+      return AlertDialog(
+        backgroundColor: p.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Text(title, style: Theme.of(ctx).textTheme.titleLarge),
+        content: Text(message, style: Theme.of(ctx).textTheme.bodyMedium),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(cancelLabel),
+          ),
+          FilledButton(
+            style: destructive
+                ? FilledButton.styleFrom(
+                    backgroundColor: p.red,
+                    foregroundColor: Colors.white,
+                  )
+                : null,
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(confirmLabel),
+          ),
+        ],
+      );
+    },
   );
   return result == true;
 }
@@ -212,19 +218,20 @@ class _HoldToEditButtonState extends State<HoldToEditButton>
       child: AnimatedBuilder(
         animation: _ctrl,
         builder: (context, _) {
+          final p = AppColors.of(context);
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: Color.lerp(
-                AppColors.surfaceMuted,
-                AppColors.tealSoft,
+                p.surfaceMuted,
+                p.tealSoft,
                 _ctrl.value,
               ),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: Color.lerp(
-                  AppColors.border,
-                  AppColors.teal,
+                  p.border,
+                  p.teal,
                   _ctrl.value,
                 )!,
               ),
@@ -239,21 +246,21 @@ class _HoldToEditButtonState extends State<HoldToEditButton>
                       ? CircularProgressIndicator(
                           value: _ctrl.value,
                           strokeWidth: 2.2,
-                          color: AppColors.teal,
+                          color: p.tealDark,
                         )
-                      : const Icon(
+                      : Icon(
                           Icons.lock_open_rounded,
                           size: 15,
-                          color: AppColors.inkSecondary,
+                          color: p.inkSecondary,
                         ),
                 ),
                 const SizedBox(width: 6),
                 Text(
                   widget.label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.inkSecondary,
+                    color: p.inkSecondary,
                   ),
                 ),
               ],
@@ -336,17 +343,18 @@ class _HoldToSkipButtonState extends State<HoldToSkipButton>
       child: AnimatedBuilder(
         animation: _ctrl,
         builder: (context, _) {
+          final p = AppColors.of(context);
           return ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: Container(
               height: 48,
               decoration: BoxDecoration(
-                color: AppColors.surface,
+                color: p.surface,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: Color.lerp(
-                    AppColors.borderStrong,
-                    AppColors.amber,
+                    p.borderStrong,
+                    p.amber,
                     _ctrl.value,
                   )!,
                 ),
@@ -359,7 +367,7 @@ class _HoldToSkipButtonState extends State<HoldToSkipButton>
                       alignment: Alignment.centerLeft,
                       widthFactor: _ctrl.value,
                       child: Container(
-                        color: AppColors.amberSoft,
+                        color: p.amberSoft,
                       ),
                     ),
                   Row(
@@ -369,8 +377,8 @@ class _HoldToSkipButtonState extends State<HoldToSkipButton>
                         Icons.skip_next_rounded,
                         size: 18,
                         color: Color.lerp(
-                          AppColors.inkSecondary,
-                          AppColors.amber,
+                          p.inkSecondary,
+                          p.amber,
                           _ctrl.value,
                         ),
                       ),
@@ -384,8 +392,8 @@ class _HoldToSkipButtonState extends State<HoldToSkipButton>
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: Color.lerp(
-                              AppColors.ink,
-                              AppColors.amber,
+                              p.ink,
+                              p.amber,
                               _ctrl.value,
                             ),
                           ),

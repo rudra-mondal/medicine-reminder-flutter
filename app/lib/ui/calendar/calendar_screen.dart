@@ -64,6 +64,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   Widget build(BuildContext context) {
     final ctrl = widget.controller;
+    final p = AppColors.of(context);
     final l10n = ctrl.l10n;
     final weekStart = ctrl.settings.weekStartDay;
     final month = _visibleMonth;
@@ -98,8 +99,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   TextButton.icon(
                     onPressed: _jumpToToday,
                     style: TextButton.styleFrom(
-                      backgroundColor: AppColors.tealSoft,
-                      foregroundColor: AppColors.tealDark,
+                      backgroundColor: p.tealSoft,
+                      foregroundColor: p.tealDark,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
                     icon: const Icon(Icons.today_rounded, size: 17),
@@ -130,7 +131,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   children: <Widget>[
                     _FilterChip(
                       label: l10n.allMedicines,
-                      dotColor: AppColors.teal,
+                      dotColor: p.teal,
                       selected: _filterMedicineId == null,
                       onTap: () => setState(() => _filterMedicineId = null),
                     ),
@@ -228,16 +229,17 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: selected ? dotColor.withValues(alpha: 0.14) : AppColors.surface,
+          color: selected ? dotColor.withValues(alpha: 0.16) : p.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? dotColor : AppColors.border,
+            color: selected ? dotColor : p.border,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -255,7 +257,7 @@ class _FilterChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
-                color: selected ? AppColors.ink : AppColors.inkSecondary,
+                color: selected ? p.ink : p.inkSecondary,
               ),
             ),
           ],
@@ -294,15 +296,16 @@ class _MonthCalendarCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     final headers = l10n.weekHeaders(weekStart);
     final baseMonth = controller.today.firstOfMonth;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 12, 10, 14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         children: <Widget>[
@@ -334,10 +337,10 @@ class _MonthCalendarCard extends StatelessWidget {
                           h,
                           maxLines: 1,
                           overflow: TextOverflow.clip,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.inkMuted,
+                            color: p.inkMuted,
                           ),
                         ),
                       ),
@@ -402,12 +405,13 @@ class _DayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     final bg = switch (summary.status) {
-      DayStatus.allTaken => AppColors.emeraldSoft,
-      DayStatus.missed => AppColors.redSoft,
-      DayStatus.overdue || DayStatus.partial => AppColors.amberSoft,
-      DayStatus.takeToday || DayStatus.upcomingTake => AppColors.tealSoft,
-      DayStatus.skipped => AppColors.slateSoft,
+      DayStatus.allTaken => p.emeraldSoft,
+      DayStatus.missed => p.redSoft,
+      DayStatus.overdue || DayStatus.partial => p.amberSoft,
+      DayStatus.takeToday || DayStatus.upcomingTake => p.tealSoft,
+      DayStatus.skipped => p.slateSoft,
       _ => Colors.transparent,
     };
 
@@ -437,7 +441,7 @@ class _DayCell extends StatelessWidget {
             color: inMonth ? bg : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             border: isToday
-                ? Border.all(color: AppColors.teal, width: 1.8)
+                ? Border.all(color: p.teal, width: 1.8)
                 : null,
           ),
           child: Stack(
@@ -452,7 +456,7 @@ class _DayCell extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: isToday ? FontWeight.w700 : FontWeight.w600,
-                      color: isToday ? AppColors.tealDark : AppColors.ink,
+                      color: isToday ? p.tealDark : p.ink,
                     ),
                   ),
                   const SizedBox(height: 3),
@@ -478,10 +482,10 @@ class _DayCell extends StatelessWidget {
                             const SizedBox(width: 2),
                             Text(
                               '+$overflowCount',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 7.5,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.inkSecondary,
+                                color: p.inkSecondary,
                                 height: 1,
                               ),
                             ),
@@ -490,40 +494,40 @@ class _DayCell extends StatelessWidget {
                       ),
                     )
                   else if (summary.status == DayStatus.paused)
-                    const Icon(
+                    Icon(
                       Icons.pause_rounded,
                       size: 10,
-                      color: AppColors.inkMuted,
+                      color: p.inkMuted,
                     )
                   else
                     Container(
                       width: 8,
                       height: 2,
                       decoration: BoxDecoration(
-                        color: AppColors.slate.withValues(alpha: 0.28),
+                        color: p.slate.withValues(alpha: 0.28),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
                 ],
               ),
               if (summary.status == DayStatus.allTaken)
-                const Positioned(
+                Positioned(
                   top: 3,
                   left: 3,
                   child: Icon(
                     Icons.check_rounded,
                     size: 10,
-                    color: AppColors.emeraldDark,
+                    color: p.emeraldDark,
                   ),
                 ),
               if (summary.hasOverride)
-                const Positioned(
+                Positioned(
                   top: 3,
                   right: 3,
                   child: Icon(
                     Icons.swap_horiz_rounded,
                     size: 10,
-                    color: AppColors.indigo,
+                    color: p.indigo,
                   ),
                 ),
             ],
@@ -555,6 +559,7 @@ class _WeekAgendaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     final end = weekStart.addDays(6);
     final days = controller.summariesForRange(
       weekStart,
@@ -565,9 +570,9 @@ class _WeekAgendaCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         children: <Widget>[
@@ -610,18 +615,18 @@ class _WeekAgendaCard extends StatelessWidget {
                               fontSize: 11,
                               fontWeight: FontWeight.w700,
                               color: d.date == controller.today
-                                  ? AppColors.teal
-                                  : AppColors.inkMuted,
+                                  ? p.tealDark
+                                  : p.inkMuted,
                             ),
                           ),
                           Text(
                             '${d.date.day} ${l10n.monthShort(d.date.month)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.ink,
+                              color: p.ink,
                             ),
                           ),
                         ],
@@ -633,10 +638,10 @@ class _WeekAgendaCard extends StatelessWidget {
                               d.status == DayStatus.paused
                                   ? l10n.paused
                                   : l10n.heroRestTitle,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w500,
-                                color: AppColors.slate,
+                                color: p.slate,
                               ),
                             )
                           : Wrap(
@@ -652,8 +657,8 @@ class _WeekAgendaCard extends StatelessWidget {
                                   ),
                                   decoration: BoxDecoration(
                                     color: done
-                                        ? AppColors.emeraldSoft
-                                        : medColor.withValues(alpha: 0.14),
+                                        ? p.emeraldSoft
+                                        : medColor.withValues(alpha: 0.16),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Row(
@@ -674,8 +679,8 @@ class _WeekAgendaCard extends StatelessWidget {
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                           color: done
-                                              ? AppColors.emeraldDark
-                                              : AppColors.ink,
+                                              ? p.emeraldDark
+                                              : p.ink,
                                         ),
                                       ),
                                     ],
@@ -685,14 +690,14 @@ class _WeekAgendaCard extends StatelessWidget {
                             ),
                     ),
                     if (d.hasOverride)
-                      const Icon(
+                      Icon(
                         Icons.swap_horiz_rounded,
                         size: 16,
-                        color: AppColors.indigo,
+                        color: p.indigo,
                       ),
-                    const Icon(
+                    Icon(
                       Icons.chevron_right_rounded,
-                      color: AppColors.inkMuted,
+                      color: p.inkMuted,
                       size: 18,
                     ),
                   ],
@@ -714,17 +719,18 @@ class _LegendRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     return Wrap(
       alignment: WrapAlignment.center,
       spacing: 12,
       runSpacing: 6,
       children: <Widget>[
-        _LegendItem(color: AppColors.emerald, label: l10n.legendTaken),
-        _LegendItem(color: AppColors.teal, label: l10n.legendTake),
-        _LegendItem(color: AppColors.amber, label: l10n.legendPartial),
-        _LegendItem(color: AppColors.red, label: l10n.legendMissed),
-        _LegendItem(color: AppColors.slate, label: l10n.legendRest),
-        _LegendItem(color: AppColors.indigo, label: l10n.legendMoved),
+        _LegendItem(color: p.emerald, label: l10n.legendTaken),
+        _LegendItem(color: p.teal, label: l10n.legendTake),
+        _LegendItem(color: p.amber, label: l10n.legendPartial),
+        _LegendItem(color: p.red, label: l10n.legendMissed),
+        _LegendItem(color: p.slate, label: l10n.legendRest),
+        _LegendItem(color: p.indigo, label: l10n.legendMoved),
       ],
     );
   }
@@ -738,6 +744,7 @@ class _LegendItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -749,10 +756,10 @@ class _LegendItem extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            color: AppColors.inkSecondary,
+            color: p.inkSecondary,
           ),
         ),
       ],

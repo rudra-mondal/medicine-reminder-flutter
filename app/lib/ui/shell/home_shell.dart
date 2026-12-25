@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_colors.dart';
 import '../../data/seed/medicine_templates.dart';
 import '../../state/app_controller.dart';
 import '../calendar/calendar_screen.dart';
+import '../common/brand_mark.dart';
 import '../medicines/medicine_editor_screen.dart';
 import '../medicines/medicines_screen.dart';
 import '../settings/settings_screen.dart';
@@ -76,7 +78,23 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       builder: (context, _) {
         if (!widget.controller.initialized) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  BrandAppIcon(size: 76, borderRadius: 22),
+                  SizedBox(height: 22),
+                  SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.6,
+                      color: BrandColors.navy,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           );
         }
 
@@ -103,8 +121,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         return Scaffold(
           body: IndexedStack(index: _tabIndex, children: pages),
           bottomNavigationBar: Container(
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Color(0xFFDEE8E5))),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: AppColors.of(context).navBorder)),
             ),
             child: NavigationBar(
               selectedIndex: _tabIndex,

@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.os.Build
 import com.mondallabs.medicinereminder.MainActivity
 import com.mondallabs.medicinereminder.R
@@ -197,7 +198,7 @@ class MedicineActionReceiver : BroadcastReceiver() {
             .setContentIntent(openIntent)
             .setOngoing(sticky)
             .setAutoCancel(!sticky)
-            .setColor(0xFF0D7C72.toInt())
+            .setColor(0xFF0F213B.toInt())
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_REMINDER)
             .addAction(
@@ -206,6 +207,15 @@ class MedicineActionReceiver : BroadcastReceiver() {
             .addAction(
                 Notification.Action.Builder(null, snoozeLabel, snoozeIntent).build(),
             )
+
+        try {
+            val largeIcon = AlarmAlertActivity.loadSafeThumbnail(context, photoRel)
+                ?: BitmapFactory.decodeResource(context.resources, R.drawable.ic_notif_brand)
+            if (largeIcon != null) {
+                builder.setLargeIcon(largeIcon)
+            }
+        } catch (_: Throwable) {
+        }
 
         if (fullScreen) {
             val fsIntent = PendingIntent.getActivity(

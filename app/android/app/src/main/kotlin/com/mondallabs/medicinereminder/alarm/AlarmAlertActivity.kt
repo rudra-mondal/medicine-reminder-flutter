@@ -66,12 +66,14 @@ class AlarmAlertActivity : Activity() {
         }
 
         val photoView = findViewById<ImageView>(R.id.alarm_med_photo)
-        val loaded = loadSafeThumbnail(photoRel)
+        val loaded = loadSafeThumbnail(this, photoRel)
         if (loaded != null) {
+            photoView.scaleType = ImageView.ScaleType.CENTER_CROP
             photoView.setImageBitmap(loaded)
             photoView.visibility = View.VISIBLE
         } else {
-            photoView.setImageResource(R.drawable.ic_stat_pill)
+            photoView.scaleType = ImageView.ScaleType.FIT_CENTER
+            photoView.setImageResource(R.drawable.ic_brand_mark_tile)
             photoView.visibility = View.VISIBLE
         }
 
@@ -128,25 +130,27 @@ class AlarmAlertActivity : Activity() {
         }
     }
 
-    private fun loadSafeThumbnail(relPath: String): android.graphics.Bitmap? {
-        if (relPath.isBlank() || relPath.contains("/") || relPath.contains("\\") || relPath.contains("..")) {
-            return null
-        }
-        return try {
-            val baseDir = File(filesDir, "medicine_photos")
-            val file = File(baseDir, relPath)
-            val baseCanonical = baseDir.canonicalPath
-            val fileCanonical = file.canonicalPath
-            if (!fileCanonical.startsWith("$baseCanonical${File.separator}")) {
+    companion object {
+        fun loadSafeThumbnail(context: Context, relPath: String): android.graphics.Bitmap? {
+            if (relPath.isBlank() || relPath.contains("/") || relPath.contains("\\") || relPath.contains("..")) {
                 return null
             }
-            if (file.exists() && file.length() in 1..524_288) {
-                BitmapFactory.decodeFile(file.absolutePath)
-            } else {
+            return try {
+                val baseDir = File(context.filesDir, "medicine_photos")
+                val file = File(baseDir, relPath)
+                val baseCanonical = baseDir.canonicalPath
+                val fileCanonical = file.canonicalPath
+                if (!fileCanonical.startsWith("$baseCanonical${File.separator}")) {
+                    return null
+                }
+                if (file.exists() && file.length() in 1..524_288) {
+                    BitmapFactory.decodeFile(file.absolutePath)
+                } else {
+                    null
+                }
+            } catch (_: Throwable) {
                 null
             }
-        } catch (_: Throwable) {
-            null
         }
     }
 }

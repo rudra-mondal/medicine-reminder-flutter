@@ -56,18 +56,19 @@ class _DayDetailSheetBody extends StatelessWidget {
                 (filterMedicineId == null || o.medicineId == filterMedicineId))
             .toList();
 
+        final p = AppColors.of(context);
         final l10n = controller.l10n;
         final statusBadge = switch (summary.status) {
-          DayStatus.allTaken => (AppColors.emeraldSoft, AppColors.emeraldDark, l10n.heroAllDoneTitle),
-          DayStatus.restDay => (AppColors.slateSoft, AppColors.slate, l10n.heroRestTitle),
-          DayStatus.paused => (AppColors.slateSoft, AppColors.slate, l10n.heroPausedTitle),
-          DayStatus.missed => (AppColors.redSoft, AppColors.red, l10n.missed),
-          DayStatus.overdue => (AppColors.amberSoft, AppColors.amber, l10n.dueNow),
-          DayStatus.partial => (AppColors.amberSoft, AppColors.amber, l10n.legendPartial),
-          DayStatus.skipped => (AppColors.slateSoft, AppColors.slate, l10n.skipped),
-          DayStatus.upcomingTake => (AppColors.tealSoft, AppColors.tealDark, l10n.legendTake),
-          DayStatus.takeToday => (AppColors.tealSoft, AppColors.tealDark, l10n.heroTakeTodayTitle),
-          DayStatus.empty => (AppColors.surfaceMuted, AppColors.inkMuted, '—'),
+          DayStatus.allTaken => (p.emeraldSoft, p.emeraldDark, l10n.heroAllDoneTitle),
+          DayStatus.restDay => (p.slateSoft, p.slate, l10n.heroRestTitle),
+          DayStatus.paused => (p.slateSoft, p.slate, l10n.heroPausedTitle),
+          DayStatus.missed => (p.redSoft, p.red, l10n.missed),
+          DayStatus.overdue => (p.amberSoft, p.amber, l10n.dueNow),
+          DayStatus.partial => (p.amberSoft, p.amber, l10n.legendPartial),
+          DayStatus.skipped => (p.slateSoft, p.slate, l10n.skipped),
+          DayStatus.upcomingTake => (p.tealSoft, p.tealDark, l10n.legendTake),
+          DayStatus.takeToday => (p.tealSoft, p.tealDark, l10n.heroTakeTodayTitle),
+          DayStatus.empty => (p.surfaceMuted, p.inkMuted, '—'),
         };
 
         return DraggableScrollableSheet(
@@ -87,10 +88,10 @@ class _DayDetailSheetBody extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           l10n.relativeLabel(date, controller.today),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.teal,
+                            color: p.tealDark,
                           ),
                         ),
                         Text(
@@ -122,9 +123,9 @@ class _DayDetailSheetBody extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: AppColors.canvas,
+                    color: p.canvas,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: AppColors.border),
+                    border: Border.all(color: p.border),
                   ),
                   child: Text(
                     summary.status == DayStatus.restDay
@@ -186,24 +187,24 @@ class _DayDetailSheetBody extends StatelessWidget {
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: AppColors.indigoSoft,
+                      color: p.indigoSoft,
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Row(
                       children: <Widget>[
-                        const Icon(
+                        Icon(
                           Icons.swap_horiz_rounded,
-                          color: AppColors.indigo,
+                          color: p.indigo,
                           size: 18,
                         ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             _describeOverride(ov),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.indigo,
+                              color: p.indigo,
                             ),
                           ),
                         ),
@@ -286,7 +287,7 @@ class _DayDetailSheetBody extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) => AlertDialog(
-          backgroundColor: AppColors.surface,
+          backgroundColor: AppColors.of(ctx).surface,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           title: Text(bn ? 'একবারের বাড়তি ওষুধ' : 'Add one-time dose'),
           content: Column(
@@ -422,6 +423,8 @@ class _CalendarDoseRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = controller.l10n;
     final statusLabel = switch (dose.state) {
       DoseState.taken => dose.log != null
@@ -436,19 +439,19 @@ class _CalendarDoseRow extends StatelessWidget {
     };
 
     final (chipBg, chipFg) = switch (dose.state) {
-      DoseState.taken => (AppColors.emeraldSoft, AppColors.emeraldDark),
-      DoseState.missed => (AppColors.redSoft, AppColors.red),
-      DoseState.overdue || DoseState.snoozed => (AppColors.amberSoft, AppColors.amber),
-      DoseState.skipped => (AppColors.slateSoft, AppColors.slate),
-      _ => (AppColors.tealSoft, AppColors.tealDark),
+      DoseState.taken => (p.emeraldSoft, p.emeraldDark),
+      DoseState.missed => (p.redSoft, p.red),
+      DoseState.overdue || DoseState.snoozed => (p.amberSoft, p.amber),
+      DoseState.skipped => (p.slateSoft, p.slate),
+      _ => (p.tealSoft, p.tealDark),
     };
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -504,7 +507,8 @@ class _CalendarDoseRow extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onMarkTaken,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.emerald,
+                    backgroundColor: isDark ? const Color(0xFF059669) : p.emerald,
+                    foregroundColor: Colors.white,
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),

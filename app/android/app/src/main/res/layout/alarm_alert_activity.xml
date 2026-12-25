@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/mr_teal_dark"
+    android:background="@drawable/alarm_bg_navy"
     android:gravity="center_horizontal"
     android:orientation="vertical"
     android:padding="28dp">
@@ -14,7 +14,7 @@
         android:layout_marginTop="48dp"
         android:letterSpacing="0.12"
         android:text="TIME FOR YOUR MEDICINE"
-        android:textColor="#CCF3EE"
+        android:textColor="@color/mr_peach"
         android:textSize="13sp"
         android:textStyle="bold" />
 
@@ -46,7 +46,7 @@
         android:layout_marginTop="10dp"
         android:gravity="center"
         android:text="1 tablet  •  After breakfast"
-        android:textColor="#D9F5F1"
+        android:textColor="@color/mr_frost"
         android:textSize="18sp" />
 
     <TextView
@@ -61,7 +61,7 @@
         android:background="@drawable/alarm_btn_white"
         android:text="MARK TAKEN  ✓"
         android:textAllCaps="false"
-        android:textColor="@color/mr_emerald_dark"
+        android:textColor="@color/mr_navy"
         android:textSize="19sp"
         android:textStyle="bold" />
 

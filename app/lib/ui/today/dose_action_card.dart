@@ -29,31 +29,33 @@ class DoseActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = controller.l10n;
     final (badgeBg, badgeFg, badgeText) = switch (dose.state) {
       DoseState.taken => (
-          AppColors.emeraldSoft,
-          AppColors.emeraldDark,
+          p.emeraldSoft,
+          p.emeraldDark,
           dose.log != null
               ? l10n.takenAt(DateFormatters.timeFromMs(dose.log!.actionAtMs))
               : l10n.takenShort,
         ),
-      DoseState.skipped => (AppColors.slateSoft, AppColors.slate, l10n.skipped),
-      DoseState.overdue => (AppColors.redSoft, AppColors.red, l10n.dueNow),
-      DoseState.missed => (AppColors.redSoft, AppColors.red, l10n.missed),
+      DoseState.skipped => (p.slateSoft, p.slate, l10n.skipped),
+      DoseState.overdue => (p.redSoft, p.red, l10n.dueNow),
+      DoseState.missed => (p.redSoft, p.red, l10n.missed),
       DoseState.snoozed => (
-          AppColors.amberSoft,
-          AppColors.amber,
+          p.amberSoft,
+          p.amber,
           dose.log?.snoozeUntilMs != null
               ? l10n.snoozedUntil(
                   DateFormatters.timeFromMs(dose.log!.snoozeUntilMs!),
                 )
               : l10n.snoozed,
         ),
-      DoseState.due => (AppColors.tealSoft, AppColors.tealDark, l10n.timeNow),
+      DoseState.due => (p.tealSoft, p.tealDark, l10n.timeNow),
       DoseState.upcoming => (
-          AppColors.surfaceMuted,
-          AppColors.inkSecondary,
+          p.surfaceMuted,
+          p.inkSecondary,
           l10n.upcoming,
         ),
     };
@@ -61,14 +63,14 @@ class DoseActionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: dose.state == DoseState.taken
-              ? AppColors.emerald.withValues(alpha: 0.35)
+              ? p.emerald.withValues(alpha: 0.35)
               : (dose.state == DoseState.overdue
-                  ? AppColors.red.withValues(alpha: 0.35)
-                  : AppColors.border),
+                  ? p.red.withValues(alpha: 0.35)
+                  : p.border),
           width: dose.state == DoseState.overdue ? 1.5 : 1,
         ),
       ),
@@ -96,8 +98,8 @@ class DoseActionCard extends StatelessWidget {
                                 ? TextDecoration.lineThrough
                                 : null,
                             color: dose.isTaken
-                                ? AppColors.inkMuted
-                                : AppColors.ink,
+                                ? p.inkMuted
+                                : p.ink,
                           ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -110,10 +112,10 @@ class DoseActionCard extends StatelessWidget {
                       children: <Widget>[
                         Text(
                           dose.time.format12h(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.tealDark,
+                            color: p.tealDark,
                           ),
                         ),
                         if (dose.medicine.dosageLabel.isNotEmpty)
@@ -156,15 +158,15 @@ class DoseActionCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   decoration: BoxDecoration(
-                    color: AppColors.indigoSoft,
+                    color: p.indigoSoft,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     l10n.movedHere,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.indigo,
+                      color: p.indigo,
                     ),
                   ),
                 ),
@@ -172,15 +174,15 @@ class DoseActionCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   decoration: BoxDecoration(
-                    color: AppColors.amberSoft,
+                    color: p.amberSoft,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
                     l10n.oneTimeDose,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.amber,
+                      color: p.amber,
                     ),
                   ),
                 ),
@@ -215,7 +217,7 @@ class DoseActionCard extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onMarkTaken,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.emerald,
+                    backgroundColor: isDark ? const Color(0xFF059669) : p.emerald,
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(54),
                   ),

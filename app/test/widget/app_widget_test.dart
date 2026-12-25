@@ -8,6 +8,7 @@ import 'package:medicine_reminder/domain/models/medicine.dart';
 import 'package:medicine_reminder/platform/native_bridge.dart';
 import 'package:medicine_reminder/platform/notification_service.dart';
 import 'package:medicine_reminder/state/app_controller.dart';
+import 'package:medicine_reminder/ui/common/brand_mark.dart';
 import 'package:medicine_reminder/ui/common/pill_badge.dart';
 import '../helpers/in_memory_repository.dart';
 
@@ -64,6 +65,71 @@ void main() {
 
     expect(find.text('No medicines yet'), findsOneWidget);
     expect(find.text('Start with Every Other Day'), findsOneWidget);
+    expect(find.byType(BrandMark), findsOneWidget);
+    expect(find.text('Medicine Reminder'), findsOneWidget);
+    final namePos = tester.getTopLeft(find.text('Medicine Reminder'));
+    final datePos = tester.getTopLeft(find.text('Friday, 25 December 2026'));
+    expect(namePos.dy, lessThan(datePos.dy));
+    expect(namePos.dx, closeTo(datePos.dx, 0.5));
+    expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.calendar_month_rounded), findsNothing);
+  });
+
+  testWidgets('header theme toggle switches light/dark Midnight Navy theme cleanly across tabs', (tester) async {
+    tester.view.physicalSize = const Size(360, 806);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctrl = await _makeController(seed: <Medicine>[_med('m1', 'Vitamin')]);
+    await tester.pumpWidget(MedicineReminderApp(controller: ctrl));
+    await tester.pumpAndSettle();
+
+    expect(ctrl.settings.isDarkMode, isFalse);
+    final lightMark = tester.widget<BrandMark>(find.byType(BrandMark));
+    expect(lightMark.tabletColor, BrandColors.coral);
+    expect(lightMark.capsuleColor, BrandColors.navy);
+
+    await tester.tap(find.byIcon(Icons.dark_mode_rounded));
+    await tester.pumpAndSettle();
+
+    expect(ctrl.settings.isDarkMode, isTrue);
+    expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
+    final darkMark = tester.widget<BrandMark>(find.byType(BrandMark));
+    expect(darkMark.tabletColor, BrandColors.peach);
+    expect(darkMark.capsuleColor, Colors.white);
+    final scaffoldTheme = Theme.of(tester.element(find.text('Medicine Reminder')));
+    expect(scaffoldTheme.scaffoldBackgroundColor, const Color(0xFF091426));
+
+    // Confirm Calendar, Medicines, and Settings render cleanly in dark mode.
+    await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Medicines'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+    final lightFinder = find.text('Light');
+    await tester.ensureVisible(lightFinder);
+    await tester.pumpAndSettle();
+    expect(find.text('Dark'), findsOneWidget);
+    await tester.tap(lightFinder);
+    await tester.pumpAndSettle();
+    expect(ctrl.settings.isDarkMode, isFalse);
+  });
+
+  testWidgets('uninitialized loading state displays BrandAppIcon cleanly', (tester) async {
+    final repo = InMemoryMedicineRepository();
+    final ctrl = AppController(
+      repository: repo,
+      clock: FakeClock(DateTime(2026, 12, 25, 8, 30)),
+      nativeBridge: NoopNativeBridge(),
+      notificationService: NoopNotificationService(),
+      enableAutoBackup: false,
+    );
+    await tester.pumpWidget(MedicineReminderApp(controller: ctrl));
+    await tester.pump();
+    expect(find.byType(BrandAppIcon), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
   testWidgets('TAKE TODAY -> MARK TAKEN shows Not taken (no Undo) & brief 2s toast with no Undo action', (tester) async {
@@ -219,7 +285,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Home Screen Widgets'), findsNothing);
-    await tester.drag(find.byType(ListView).last, const Offset(0, -400));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -700));
     await tester.pumpAndSettle();
 
     expect(find.text('App Version 1.0.0 (1)'), findsOneWidget);
@@ -238,6 +304,7 @@ void main() {
 
     await tester.tap(find.text('আজ'));
     await tester.pumpAndSettle();
+    expect(find.byType(BrandMark), findsOneWidget);
     expect(find.text('Medicine Reminder'), findsOneWidget);
     expect(find.text('ওষুধ রিমাইন্ডার'), findsNothing);
     expect(find.text('আজ ওষুধ খেতে হবে'), findsOneWidget);

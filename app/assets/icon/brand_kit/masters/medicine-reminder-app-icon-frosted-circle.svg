@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Medicine Reminder icon (hero_c)</title>
+  <defs>
+    <linearGradient id="bg_hero_c" x1="20" y1="16" x2="236" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0F213B"/>
+      <stop offset="100%" stop-color="#1F3F6B"/>
+    </linearGradient>
+    <radialGradient id="gl_hero_c" cx="70" cy="54" r="170" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tab_hero_c" x1="22.73" y1="90.24" x2="86.73" y2="154.24" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFB199"/>
+      <stop offset="100%" stop-color="#F06E53"/>
+    </linearGradient>
+    <linearGradient id="cap_hero_c" x1="108" y1="119" x2="154" y2="175" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CBD8E8"/>
+    </linearGradient>
+    <linearGradient id="hol_hero_c" x1="170" y1="71" x2="216" y2="131" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CBD8E8"/>
+    </linearGradient>
+    <filter id="sh_hero_c" x="-22%" y="-22%" width="148%" height="154%">
+      <feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#050D1A" flood-opacity="0.42"/>
+    </filter>
+  </defs>
+  <circle cx="128" cy="128" r="128" fill="url(#bg_hero_c)"/>
+  <circle cx="128" cy="128" r="128" fill="url(#gl_hero_c)"/>
+  <g transform="translate(128 128) scale(0.78) translate(-128 -128)">
+    <g filter="url(#sh_hero_c)">
+      <path fill="url(#tab_hero_c)" d="M 35.47 95.2 A 33.2 33.2 0 0 1 81.77 141.5 Z M 73.99 149.28 A 33.2 33.2 0 0 1 27.69 102.98 Z"/>
+      <path fill="#FFFFFF" fill-opacity="0.14" d="M 156.56 99.47 L 190.28 65.74 A 21.9 21.9 0 0 1 221.26 96.72 L 187.53 130.44 Z"/>
+      <path fill="url(#cap_hero_c)" d="M 97.65 148.19 L 136.47 109.37 L 177.63 150.53 L 138.81 189.35 A 29.1 29.1 0 0 1 97.65 148.19 Z"/>
+      <path fill="url(#hol_hero_c)" fill-rule="evenodd" d="M 146.37 99.47 L 185.19 60.65 A 29.1 29.1 0 0 1 226.35 101.81 L 187.53 140.63 Z M 156.56 99.47 L 190.28 65.74 A 21.9 21.9 0 0 1 221.26 96.72 L 187.53 130.44 Z"/>
+    </g>
+    <path d="M 107.2 153.5 L 138.95 121.75" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-opacity="0.72"/>
+    <path d="M 59.73 99.24 A 24 24 0 0 1 77.73 117.24" fill="none" stroke="#FFFFFF" stroke-width="4.2" stroke-linecap="round" stroke-opacity="0.58"/>
+  </g>
+</svg>

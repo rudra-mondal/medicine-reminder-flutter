@@ -149,6 +149,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     final l10n = widget.controller.l10n;
     final bn = l10n.isBangla;
     final previewMed = _buildPreviewMedicine();
@@ -162,7 +163,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
           if (!widget.isNew)
             IconButton(
               onPressed: _archiveMedicine,
-              icon: const Icon(Icons.archive_outlined, color: AppColors.red),
+              icon: Icon(Icons.archive_outlined, color: p.red),
               tooltip: bn ? 'আর্কাইভ করুন' : 'Archive medicine',
             ),
         ],
@@ -193,8 +194,8 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                             bottom: 0,
                             child: Container(
                               padding: const EdgeInsets.all(4),
-                              decoration: const BoxDecoration(
-                                color: AppColors.teal,
+                              decoration: BoxDecoration(
+                                color: p.teal,
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
@@ -301,7 +302,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                     return ChoiceChip(
                       label: Text(l10n.pillShapeLabel(s)),
                       selected: selected,
-                      selectedColor: AppColors.tealSoft,
+                      selectedColor: p.tealSoft,
                       onSelected: (_) => setState(() => _pillShape = s),
                     );
                   }).toList(),
@@ -320,7 +321,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                           color: Color(hex),
                           shape: BoxShape.circle,
                           border: selected
-                              ? Border.all(color: AppColors.ink, width: 2.5)
+                              ? Border.all(color: p.ink, width: 2.5)
                               : null,
                         ),
                       ),
@@ -431,7 +432,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                                           : '$gap days gap'),
                                 ),
                                 selected: _intervalDays == targetInterval,
-                                selectedColor: AppColors.tealSoft,
+                                selectedColor: p.tealSoft,
                                 onSelected: (_) => setState(
                                   () => _intervalDays = targetInterval,
                                 ),
@@ -487,7 +488,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                       return FilterChip(
                         label: Text(l10n.weekdayShort(wd)),
                         selected: selected,
-                        selectedColor: AppColors.tealSoft,
+                        selectedColor: p.tealSoft,
                         onSelected: (_) {
                           final next = WeekdayMask.toggle(_weekdaysMask, wd);
                           if (next != 0) setState(() => _weekdaysMask = next);
@@ -517,10 +518,10 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                       return Container(
                         width: 44,
                         decoration: BoxDecoration(
-                          color: take ? AppColors.tealSoft : AppColors.slateSoft,
+                          color: take ? p.tealSoft : p.slateSoft,
                           borderRadius: BorderRadius.circular(12),
                           border: d == today
-                              ? Border.all(color: AppColors.teal, width: 1.5)
+                              ? Border.all(color: p.teal, width: 1.5)
                               : null,
                         ),
                         child: Column(
@@ -528,18 +529,18 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                           children: <Widget>[
                             Text(
                               l10n.weekdayCompact2(d.weekday),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
-                                color: AppColors.inkMuted,
+                                color: p.inkMuted,
                               ),
                             ),
                             Text(
                               '${d.day}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.ink,
+                                color: p.ink,
                               ),
                             ),
                             Text(
@@ -547,7 +548,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: take ? AppColors.emeraldDark : AppColors.slate,
+                                color: take ? p.emeraldDark : p.slate,
                               ),
                             ),
                           ],
@@ -631,7 +632,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                       InputChip(
                         label: Text(t.format12h()),
                         selected: true,
-                        selectedColor: AppColors.tealSoft,
+                        selectedColor: p.tealSoft,
                         onDeleted: _doseTimes.length > 1
                             ? () => setState(() => _doseTimes.remove(t))
                             : null,
@@ -930,12 +931,13 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: p.surface,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: p.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

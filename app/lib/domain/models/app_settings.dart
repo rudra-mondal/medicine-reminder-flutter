@@ -14,6 +14,7 @@ class AppSettings {
     this.lastBackupChecksum,
     this.lastBackupFileName,
     this.localeCode = 'en',
+    this.themeMode = 'light',
   });
 
   final WeekStartDay weekStartDay;
@@ -27,6 +28,9 @@ class AppSettings {
   final String? lastBackupChecksum;
   final String? lastBackupFileName;
   final String localeCode;
+  final String themeMode;
+
+  bool get isDarkMode => themeMode == 'dark';
 
   AppSettings copyWith({
     WeekStartDay? weekStartDay,
@@ -40,6 +44,7 @@ class AppSettings {
     String? lastBackupChecksum,
     String? lastBackupFileName,
     String? localeCode,
+    String? themeMode,
   }) {
     return AppSettings(
       weekStartDay: weekStartDay ?? this.weekStartDay,
@@ -54,6 +59,7 @@ class AppSettings {
       lastBackupChecksum: lastBackupChecksum ?? this.lastBackupChecksum,
       lastBackupFileName: lastBackupFileName ?? this.lastBackupFileName,
       localeCode: localeCode ?? this.localeCode,
+      themeMode: themeMode ?? this.themeMode,
     );
   }
 
@@ -69,6 +75,7 @@ class AppSettings {
         'lastBackupChecksum': lastBackupChecksum,
         'lastBackupFileName': lastBackupFileName,
         'localeCode': localeCode,
+        'themeMode': themeMode,
       };
 
   factory AppSettings.fromJson(Map<String, Object?> json) => AppSettings(
@@ -89,5 +96,6 @@ class AppSettings {
         lastBackupChecksum: json['lastBackupChecksum'] as String?,
         lastBackupFileName: json['lastBackupFileName'] as String?,
         localeCode: json['localeCode']?.toString() ?? 'en',
+        themeMode: json['themeMode']?.toString() == 'dark' ? 'dark' : 'light',
       );
 }

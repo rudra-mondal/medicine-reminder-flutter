@@ -2,7 +2,7 @@
 <resources>
     <!-- Pure light theme: keep launch surface calm & bright even if system dark mode is on -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/mr_canvas</item>
+        <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:statusBarColor">@color/mr_canvas</item>
         <item name="android:navigationBarColor">@color/mr_surface</item>
         <item name="android:windowLightStatusBar">true</item>
@@ -14,8 +14,8 @@
         <item name="android:windowLightStatusBar">true</item>
     </style>
     <style name="AlarmTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">@color/mr_teal_dark</item>
-        <item name="android:statusBarColor">@color/mr_teal_dark</item>
-        <item name="android:navigationBarColor">@color/mr_teal_dark</item>
+        <item name="android:windowBackground">@color/mr_navy</item>
+        <item name="android:statusBarColor">@color/mr_navy</item>
+        <item name="android:navigationBarColor">@color/mr_navy_slate</item>
     </style>
 </resources>
