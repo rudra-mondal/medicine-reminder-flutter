@@ -1,0 +1,26 @@
+# OS & Editors
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Signing & Secrets (NEVER commit)
+*.jks
+*.keystore
+*.p12
+*.pem
+*.env
+key.properties
+**/key.properties
+google-services.json
+
+# Build Artifacts & Debug Symbols
+*.apk
+*.aab
+app/build/
+app/.dart_tool/
+app/coverage/
+**/symbols/
