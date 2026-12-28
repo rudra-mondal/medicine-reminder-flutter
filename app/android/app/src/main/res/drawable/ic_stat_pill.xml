@@ -4,14 +4,14 @@
     android:height="24dp"
     android:viewportWidth="256"
     android:viewportHeight="256">
-    <!-- Approved Concept F (Diagonal Tablet, 7.5u hollow cap) monochrome status bar icon -->
+    <!-- Tight-cropped copy of medicine-reminder-symbol-white.svg (unchanged elements, zero wasted horizontal margin) -->
     <group
         android:pivotX="128.20"
         android:pivotY="125.00"
         android:translateX="-0.20"
         android:translateY="3.00"
-        android:scaleX="1.0250"
-        android:scaleY="1.0250">
+        android:scaleX="1.1953"
+        android:scaleY="1.1953">
         <path
             android:fillColor="#FFFFFFFF"
             android:pathData="M 35.47 95.2 A 33.2 33.2 0 0 1 81.77 141.5 Z M 73.99 149.28 A 33.2 33.2 0 0 1 27.69 102.98 Z M 97.65 148.19 L 136.47 109.37 L 177.63 150.53 L 138.81 189.35 A 29.1 29.1 0 0 1 97.65 148.19 Z" />
