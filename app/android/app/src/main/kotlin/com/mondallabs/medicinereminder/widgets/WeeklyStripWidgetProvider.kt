@@ -6,6 +6,6 @@ import android.content.Context
 
 class WeeklyStripWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        WidgetRenderer.refreshAll(context)
+        WidgetRenderer.refreshWeeklyStripIds(context, appWidgetManager, appWidgetIds)
     }
 }

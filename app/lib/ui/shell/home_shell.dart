@@ -26,10 +26,28 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.controller.nativeBridge.setOpenTabHandler(_handleOpenTab);
+    widget.controller.nativeBridge.consumeInitialTab().then((tab) {
+      if (tab != null && mounted) _handleOpenTab(tab);
+    });
+  }
+
+  void _handleOpenTab(String tab) {
+    final idx = switch (tab) {
+      'calendar' => 1,
+      'medicines' => 2,
+      'settings' => 3,
+      _ => 0,
+    };
+    if (mounted && idx != _tabIndex) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      setState(() => _tabIndex = idx);
+    }
   }
 
   @override
   void dispose() {
+    widget.controller.nativeBridge.setOpenTabHandler(null);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -38,6 +56,9 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       widget.controller.onAppResumed();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
+      widget.controller.onAppPaused();
     }
   }
 
@@ -78,6 +99,47 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       listenable: widget.controller,
       builder: (context, _) {
         if (!widget.controller.initialized) {
+          final l10n = widget.controller.l10n;
+          final p = AppColors.of(context);
+          if (widget.controller.initFailed) {
+            return Scaffold(
+              body: SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        const BrandAppIcon(size: 68, borderRadius: 20),
+                        const SizedBox(height: 18),
+                        Text(
+                          l10n.loadFailedTitle,
+                          style: Theme.of(context).textTheme.titleLarge,
+                          textAlign: TextAlign.center,
+                        ),
+                        if (widget.controller.lastError != null) ...<Widget>[
+                          const SizedBox(height: 8),
+                          Text(
+                            widget.controller.lastError!,
+                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: p.inkSecondary,
+                                ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        FilledButton.icon(
+                          onPressed: widget.controller.retryInitialize,
+                          icon: const Icon(LucideIcons.refreshCw, size: 18),
+                          label: Text(l10n.retry),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
           return const Scaffold(
             body: Center(
               child: Column(

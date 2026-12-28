@@ -110,7 +110,11 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     final lightFinder = find.text('Light');
-    await tester.ensureVisible(lightFinder);
+    await tester.scrollUntilVisible(
+      lightFinder,
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Dark'), findsOneWidget);
     await tester.tap(lightFinder);
@@ -286,7 +290,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Home Screen Widgets'), findsNothing);
-    await tester.drag(find.byType(ListView).last, const Offset(0, -700));
+    await tester.scrollUntilVisible(
+      find.text('App Version 1.0.0 (1)'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('App Version 1.0.0 (1)'), findsOneWidget);

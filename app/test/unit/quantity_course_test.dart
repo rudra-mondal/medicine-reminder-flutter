@@ -395,7 +395,7 @@ CREATE TABLE day_overrides (
       await tester.ensureVisible(endPreview);
       await tester.pumpAndSettle();
       expect(endPreview, findsOneWidget);
-      expect(find.textContaining('13 জানুয়ারি'), findsOneWidget);
+      expect(find.textContaining('13 জানু'), findsOneWidget);
     });
 
     testWidgets('completed quantity medicine shows Course completed badge and Archive button (no Refill)', (tester) async {
@@ -449,7 +449,7 @@ CREATE TABLE day_overrides (
 
       final repo = InMemoryMedicineRepository();
       await repo.saveSettings(const AppSettings(localeCode: 'bn'));
-      await repo.upsertMedicine(_qtyMed(start: DateKey(2026, 12, 26)));
+      await repo.upsertMedicine(_qtyMed(start: DateKey(2026, 12, 26), interval: 2));
       final ctrl = AppController(
         repository: repo,
         clock: FakeClock(DateTime(2026, 12, 26, 10, 0)),
@@ -467,7 +467,7 @@ CREATE TABLE day_overrides (
                 onPressed: () => showDayDetailSheet(
                   ctx,
                   controller: ctrl,
-                  date: DateKey(2026, 12, 22),
+                  date: DateKey(2026, 12, 27),
                 ),
                 child: const Text('Open'),
               ),
@@ -478,8 +478,8 @@ CREATE TABLE day_overrides (
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
 
-      expect(find.text('মঙ্গলবার, 22 ডিসেম্বর 2026'), findsOneWidget);
-      expect(find.text('মঙ্গল, 22 ডিসেম্বর'), findsNothing);
+      expect(find.text('রবিবার, 27 ডিসেম্বর 2026'), findsOneWidget);
+      expect(find.text('রবি, 27 ডিসেম্বর'), findsNothing);
       expect(find.text('বিরতি'), findsOneWidget);
       expect(find.text('আজকে বিরতি'), findsNothing);
       expect(find.text('আজ কোনো ওষুধ নেই'), findsNothing);

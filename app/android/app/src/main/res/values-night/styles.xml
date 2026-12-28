@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Pure light theme: keep launch surface calm & bright even if system dark mode is on -->
+    <!-- Keep native splash surface matched to brand light canvas; Flutter switches dark/light theme after first frame -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
         <item name="android:statusBarColor">@color/mr_canvas</item>

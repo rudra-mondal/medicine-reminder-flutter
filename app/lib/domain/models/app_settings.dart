@@ -15,6 +15,7 @@ class AppSettings {
     this.lastBackupFileName,
     this.localeCode = 'en',
     this.themeMode = 'light',
+    this.hideOnLockScreen = false,
   });
 
   final WeekStartDay weekStartDay;
@@ -29,6 +30,7 @@ class AppSettings {
   final String? lastBackupFileName;
   final String localeCode;
   final String themeMode;
+  final bool hideOnLockScreen;
 
   bool get isDarkMode => themeMode == 'dark';
 
@@ -45,6 +47,7 @@ class AppSettings {
     String? lastBackupFileName,
     String? localeCode,
     String? themeMode,
+    bool? hideOnLockScreen,
   }) {
     return AppSettings(
       weekStartDay: weekStartDay ?? this.weekStartDay,
@@ -60,6 +63,7 @@ class AppSettings {
       lastBackupFileName: lastBackupFileName ?? this.lastBackupFileName,
       localeCode: localeCode ?? this.localeCode,
       themeMode: themeMode ?? this.themeMode,
+      hideOnLockScreen: hideOnLockScreen ?? this.hideOnLockScreen,
     );
   }
 
@@ -76,6 +80,7 @@ class AppSettings {
         'lastBackupFileName': lastBackupFileName,
         'localeCode': localeCode,
         'themeMode': themeMode,
+        'hideOnLockScreen': hideOnLockScreen,
       };
 
   factory AppSettings.fromJson(Map<String, Object?> json) => AppSettings(
@@ -95,7 +100,9 @@ class AppSettings {
         lastBackupAtMs: (json['lastBackupAtMs'] as num?)?.toInt(),
         lastBackupChecksum: json['lastBackupChecksum'] as String?,
         lastBackupFileName: json['lastBackupFileName'] as String?,
-        localeCode: json['localeCode']?.toString() ?? 'en',
+        localeCode: json['localeCode']?.toString() == 'bn' ? 'bn' : 'en',
         themeMode: json['themeMode']?.toString() == 'dark' ? 'dark' : 'light',
+        hideOnLockScreen: json['hideOnLockScreen'] == true ||
+            json['hideOnLockScreen'] == 1,
       );
 }

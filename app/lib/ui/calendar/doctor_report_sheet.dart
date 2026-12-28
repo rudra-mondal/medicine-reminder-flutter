@@ -133,7 +133,7 @@ class _DoctorReportBodyState extends State<_DoctorReportBody> {
             onPressed: _exporting ? null : () => _export(start, end, shareText: false),
             icon: const Icon(LucideIcons.table),
             label: Text(
-              l10n.isBangla ? 'CSV স্প্রেডশিট সেভ ও শেয়ার করুন' : 'Save & Share Spreadsheet (.CSV)',
+              l10n.isBangla ? '.CSV ফাইল সেভ ও শেয়ার করুন' : 'Save & Share Spreadsheet (.CSV)',
             ),
           ),
         ],
@@ -153,6 +153,7 @@ class _DoctorReportBodyState extends State<_DoctorReportBody> {
         end: end,
         filterMedicineId: widget.filterMedicineId,
       );
+      if (!mounted) return;
       setState(() {
         _statusMessage = shareText
             ? (res.savedTextPath != null
@@ -168,6 +169,19 @@ class _DoctorReportBodyState extends State<_DoctorReportBody> {
           subject: widget.controller.l10n.doctorReportTitle,
         ),
       );
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(
+              widget.controller.l10n.isBangla
+                  ? 'রিপোর্ট শেয়ার করা যায়নি।'
+                  : 'Could not share report right now.',
+            ),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _exporting = false);
     }

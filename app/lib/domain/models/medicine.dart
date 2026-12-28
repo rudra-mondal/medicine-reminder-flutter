@@ -876,35 +876,61 @@ class Medicine {
       };
 
   factory Medicine.fromJson(Map<String, Object?> json) {
+    final rawId = json['id'];
+    final rawName = json['name'];
+    if (rawId is! String || rawId.trim().isEmpty) {
+      throw const FormatException('Invalid medicine id.');
+    }
+    if (rawName is! String || rawName.trim().isEmpty) {
+      throw const FormatException('Invalid medicine name.');
+    }
+    final rawAnchor = json['anchorDate'];
+    if (rawAnchor is! String || rawAnchor.trim().isEmpty) {
+      throw const FormatException('Invalid medicine anchorDate.');
+    }
+
     final pillShape = PillShape.fromStorage(json['pillShape']?.toString());
-    final rawTimes = (json['doseTimes'] as List<Object?>?)
-            ?.map((e) => TimeOfDayKey.tryParse(e?.toString()))
-            .whereType<TimeOfDayKey>()
-            .toList() ??
-        <TimeOfDayKey>[];
+    final rawTimesList = json['doseTimes'];
+    final rawTimes = (rawTimesList is List
+            ? rawTimesList
+                .map((e) => TimeOfDayKey.tryParse(e?.toString()))
+                .whereType<TimeOfDayKey>()
+                .toList()
+            : <TimeOfDayKey>[]);
     final normalizedTimes = InputValidator.normalizeDoseTimes(rawTimes);
 
-    final rawSlots = (json['doseSlots'] as List<Object?>?)
-        ?.whereType<Map<Object?, Object?>>()
-        .map((e) => DoseSlotConfig.fromJson(e.cast<String, Object?>()))
-        .toList();
+    final rawSlotsList = json['doseSlots'];
+    final rawSlots = rawSlotsList is List
+        ? rawSlotsList
+            .whereType<Map<Object?, Object?>>()
+            .take(InputValidator.maxDoseTimesPerDay)
+            .map((e) => DoseSlotConfig.fromJson(e.cast<String, Object?>()))
+            .toList()
+        : null;
     final parsedSlots = (rawSlots != null && rawSlots.isNotEmpty)
         ? DoseSlotConfig.normalize(rawSlots)
         : null;
 
-    final rawPhases = (json['phases'] as List<Object?>?)
-        ?.whereType<Map<Object?, Object?>>()
-        .map((e) => SchedulePhase.fromJson(e.cast<String, Object?>()))
-        .toList();
+    final rawPhasesList = json['phases'];
+    final rawPhases = rawPhasesList is List
+        ? rawPhasesList
+            .whereType<Map<Object?, Object?>>()
+            .take(12)
+            .map((e) => SchedulePhase.fromJson(e.cast<String, Object?>()))
+            .toList()
+        : null;
     final parsedPhases =
         (rawPhases != null && rawPhases.isNotEmpty) ? rawPhases : null;
 
-    final rawMonthly = (json['monthlyDays'] as List<Object?>?)
-        ?.map((e) => _int(e, 0))
-        .where((d) => d >= 1 && d <= 31)
-        .toSet()
-        .toList()
-      ?..sort();
+    final rawMonthlyList = json['monthlyDays'];
+    final rawMonthly = rawMonthlyList is List
+        ? (rawMonthlyList
+            .map((e) => _int(e, 0))
+            .where((d) => d >= 1 && d <= 31)
+            .toSet()
+            .toList()
+          ..sort())
+        : null;
 
     final rawAlert = json['alertPolicy'];
     final alert = rawAlert is Map<String, Object?>
@@ -912,17 +938,25 @@ class Medicine {
         : (rawAlert is Map
             ? AlertPolicy.fromJson(rawAlert.cast<String, Object?>())
             : const AlertPolicy());
-    final anchor = DateKey.parse(json['anchorDate'].toString());
+    final anchor = DateKey.parse(rawAnchor);
     final start = DateKey.tryParse(json['startDate']?.toString()) ?? anchor;
-    final parsedEndDate = DateKey.tryParse(json['endDate']?.toString());
+    var parsedEndDate = DateKey.tryParse(json['endDate']?.toString());
+    if (parsedEndDate != null && parsedEndDate.isBefore(start)) {
+      parsedEndDate = start;
+    }
     final parsedDuration = _intOrNull(json['durationDays']);
-    final validDuration =
-        (parsedDuration != null && parsedDuration >= 1) ? parsedDuration : null;
+    final validDuration = (parsedDuration != null && parsedDuration >= 1)
+        ? parsedDuration.clamp(1, 3650)
+        : null;
     final parsedTotal = _doubleOrNull(json['totalQuantity']);
     final validTotal =
-        (parsedTotal != null && parsedTotal > 0) ? parsedTotal : null;
+        (parsedTotal != null && parsedTotal > 0 && parsedTotal <= 100000)
+            ? parsedTotal
+            : null;
     final parsedUnits = _doubleOrNull(json['unitsPerDose']) ?? 1.0;
-    final safeUnits = parsedUnits > 0 ? parsedUnits : 1.0;
+    final safeUnits = (parsedUnits > 0 && parsedUnits <= 10000)
+        ? parsedUnits
+        : 1.0;
     final parsedMode = CourseEndMode.fromStorage(
       json['endMode']?.toString(),
       hasEndDate: parsedEndDate != null,
@@ -931,30 +965,45 @@ class Medicine {
     final parsedThreshold = _doubleOrNull(json['stockLowThreshold']);
     final parsedCycleOn = _intOrNull(json['cycleOnDays']);
     final parsedCycleOff = _intOrNull(json['cycleOffDays']);
+    final rawPhoto = json['photoRelPath'];
 
     return Medicine(
-      id: json['id'].toString(),
-      name: json['name'].toString(),
-      dosageLabel: json['dosageLabel']?.toString() ?? '',
+      id: InputValidator.sanitizeText(rawId, maxLength: 64),
+      name: InputValidator.sanitizeText(
+        rawName,
+        maxLength: InputValidator.maxNameLength,
+      ),
+      dosageLabel: InputValidator.sanitizeText(
+        json['dosageLabel']?.toString() ?? '',
+        maxLength: InputValidator.maxDosageLength,
+      ),
       unitType: UnitType.fromStorage(
         json['unitType']?.toString(),
         fallbackShape: pillShape,
       ),
       mealTiming: MealTiming.fromStorage(json['mealTiming']?.toString()),
-      mealTimingCustom: json['mealTimingCustom']?.toString() ?? '',
-      notes: json['notes']?.toString() ?? '',
+      mealTimingCustom: InputValidator.sanitizeText(
+        json['mealTimingCustom']?.toString() ?? '',
+        maxLength: InputValidator.maxMealCustomLength,
+      ),
+      notes: InputValidator.sanitizeText(
+        json['notes']?.toString() ?? '',
+        maxLength: InputValidator.maxNotesLength,
+        allowNewlines: true,
+      ),
       pillShape: pillShape,
       colorHex: _int(json['colorHex'], 0xFF1F3F6B),
-      photoRelPath: json['photoRelPath'] as String?,
+      photoRelPath: rawPhoto is String ? rawPhoto : null,
       recurrenceType:
           RecurrenceType.fromStorage(json['recurrenceType']?.toString()),
       intervalDays: _int(json['intervalDays'], 2).clamp(
           InputValidator.minIntervalDays, InputValidator.maxIntervalDays),
       weekdaysMask: _int(json['weekdaysMask'], 0) & 0x7F,
-      cycleOnDays:
-          (parsedCycleOn != null && parsedCycleOn >= 1) ? parsedCycleOn : null,
+      cycleOnDays: (parsedCycleOn != null && parsedCycleOn >= 1)
+          ? parsedCycleOn.clamp(1, 365)
+          : null,
       cycleOffDays: (parsedCycleOff != null && parsedCycleOff >= 1)
-          ? parsedCycleOff
+          ? parsedCycleOff.clamp(1, 365)
           : null,
       monthlyDays:
           (rawMonthly != null && rawMonthly.isNotEmpty) ? rawMonthly : null,
@@ -975,13 +1024,22 @@ class Medicine {
               : normalizedTimes),
       doseSlots: parsedSlots,
       phases: parsedPhases,
-      stockOnHand:
-          (parsedStock != null && parsedStock >= 0) ? parsedStock : null,
-      stockLowThreshold: (parsedThreshold != null && parsedThreshold >= 0)
+      stockOnHand: (parsedStock != null && parsedStock >= 0 && parsedStock <= 100000)
+          ? parsedStock
+          : null,
+      stockLowThreshold: (parsedThreshold != null &&
+              parsedThreshold >= 0 &&
+              parsedThreshold <= 100000)
           ? parsedThreshold
           : null,
-      prescribedBy: json['prescribedBy']?.toString() ?? '',
-      conditionTag: json['conditionTag']?.toString() ?? '',
+      prescribedBy: InputValidator.sanitizeText(
+        json['prescribedBy']?.toString() ?? '',
+        maxLength: InputValidator.maxNameLength,
+      ),
+      conditionTag: InputValidator.sanitizeText(
+        json['conditionTag']?.toString() ?? '',
+        maxLength: InputValidator.maxDosageLength,
+      ),
       alertPolicy: alert,
       sortOrder: _int(json['sortOrder'], 0),
       createdAtMs: _int(json['createdAtMs'], 0),

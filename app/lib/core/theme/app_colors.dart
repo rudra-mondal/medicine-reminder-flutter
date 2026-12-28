@@ -239,12 +239,12 @@ abstract final class AppColors {
   static const tealDark = Color(0xFF0F213B);
   static const tealSoft = Color(0xFFE8EEF6);
 
-  // Light ink
+  // Light ink (WCAG AA compliant on white & #F4F7FA canvas)
   static const ink = Color(0xFF0F213B);
   static const inkSecondary = Color(0xFF475C75);
-  static const inkMuted = Color(0xFF6E839C);
+  static const inkMuted = Color(0xFF52657A);
 
-  // Light semantic statuses (accessible high-contrast pairs)
+  // Light semantic statuses (WCAG AA >= 4.5:1 text & button contrast)
   static const emerald = Color(0xFF0E9F6E);
   static const emeraldDark = Color(0xFF07724E);
   static const emeraldSoft = Color(0xFFE7F7F1);
@@ -252,7 +252,7 @@ abstract final class AppColors {
   static const slate = Color(0xFF52657A);
   static const slateSoft = Color(0xFFEEF2F6);
 
-  static const amber = Color(0xFFC27803);
+  static const amber = Color(0xFF92400E);
   static const amberSoft = Color(0xFFFEF6E7);
 
   static const red = Color(0xFFC81E1E);

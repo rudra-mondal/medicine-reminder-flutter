@@ -65,11 +65,12 @@ class NotificationPlan {
 /// Safety guarantees:
 /// - Never schedules anything on rest days, paused days, or soft-deleted days.
 /// - Never emits triggers in the past (`triggerAt <= now`).
-/// - Caps primary triggers at [maxPrimaryTriggers] (safe for OEM Android AlarmManager caps).
+/// - Caps total triggers (primary + nag + snooze) at [maxTotalTriggers] (450, safely under Android's 500 cap).
 /// - Always schedules a next-day midnight rollover (`00:00:05`) for automatic widget flips.
 abstract final class NotificationPlanner {
   static const int defaultHorizonDays = 30;
-  static const int maxPrimaryTriggers = 180;
+  static const int maxTotalTriggers = 450;
+  static const int maxPrimaryTriggers = 400;
 
   static NotificationPlan buildPlan({
     required List<Medicine> medicines,
@@ -248,13 +249,45 @@ abstract final class NotificationPlanner {
       }
     }
 
+    // Sort follow-ups (snoozes first, then earliest nags) and primary triggers chronologically.
+    followUpTriggers.sort((a, b) {
+      if (a.role == NotificationRole.snooze && b.role != NotificationRole.snooze) {
+        return -1;
+      }
+      if (b.role == NotificationRole.snooze && a.role != NotificationRole.snooze) {
+        return 1;
+      }
+      return a.triggerAt.compareTo(b.triggerAt);
+    });
     primaryCandidates.sort((a, b) => a.triggerAt.compareTo(b.triggerAt));
-    final cappedPrimary = primaryCandidates.length > maxPrimaryTriggers
-        ? primaryCandidates.sublist(0, maxPrimaryTriggers)
+
+    // Reserve capacity for urgent snoozes + near-term nags first, then dynamically fill the
+    // remaining budget with primary alarms chronologically (naturally shrinking the horizon
+    // on heavy regimens so total alarms NEVER exceed Android's 500-alarm per-app ceiling).
+    final snoozeTriggers =
+        followUpTriggers.where((t) => t.role == NotificationRole.snooze).toList();
+    final nagTriggers =
+        followUpTriggers.where((t) => t.role != NotificationRole.snooze).toList();
+
+    final keptSnoozes = snoozeTriggers.length > maxTotalTriggers
+        ? snoozeTriggers.sublist(0, maxTotalTriggers)
+        : snoozeTriggers;
+    final budgetAfterSnoozes = maxTotalTriggers - keptSnoozes.length;
+    final keptNagCap = budgetAfterSnoozes < 90 ? budgetAfterSnoozes ~/ 2 : 90;
+    final keptNags = nagTriggers.length > keptNagCap
+        ? nagTriggers.sublist(0, keptNagCap)
+        : nagTriggers;
+    final primaryBudget =
+        (budgetAfterSnoozes - keptNags.length).clamp(0, maxPrimaryTriggers);
+    final cappedPrimary = primaryCandidates.length > primaryBudget
+        ? primaryCandidates.sublist(0, primaryBudget)
         : primaryCandidates;
 
-    final all = <PlannedNotification>[...cappedPrimary, ...followUpTriggers]
-      ..sort((a, b) => a.triggerAt.compareTo(b.triggerAt));
+    final all = <PlannedNotification>[
+      ...keptSnoozes,
+      ...keptNags,
+      ...cappedPrimary,
+    ]..sort((a, b) => a.triggerAt.compareTo(b.triggerAt));
 
     final tomorrow = today.addDays(1);
     final midnightRollover = tomorrow.toLocalDateTime(hour: 0, minute: 0, second: 5);

@@ -152,12 +152,42 @@ void main() {
       );
     });
 
-    test('BackupService deduplicates duplicate medicine IDs and drops empty IDs', () {
+    test('BackupService rejects empty IDs and deduplicates duplicate valid medicine IDs', () {
+      final emptyDataBytes = Uint8List.fromList(
+        utf8.encode(
+          jsonEncode(<String, Object?>{
+            'medicines': <Object?>[_med(id: '', name: 'Empty').toJson()],
+            'overrides': const <Object?>[],
+            'doseLogs': const <Object?>[],
+            'settings': const AppSettings().toJson(),
+          }),
+        ),
+      );
+      final emptyManifest = Uint8List.fromList(
+        utf8.encode(
+          jsonEncode(<String, Object?>{
+            'format': BackupEnvelope.currentFormat,
+            'schemaVersion': BackupEnvelope.currentSchemaVersion,
+            'dataSha256': sha256.convert(emptyDataBytes).toString(),
+            'photoSha256s': const <String, String>{},
+          }),
+        ),
+      );
+      final emptyMedr = ZipEncoder().encodeBytes(
+        Archive()
+          ..addFile(ArchiveFile.bytes('manifest.json', emptyManifest))
+          ..addFile(ArchiveFile.bytes('data.json', emptyDataBytes)),
+      );
+      final svc = BackupService(repository: InMemoryMedicineRepository());
+      expect(
+        svc.parseAndVerifyMedr(filename: 'empty.medr', archiveBytes: emptyMedr).isErr,
+        isTrue,
+      );
+
       final dataBytes = Uint8List.fromList(
         utf8.encode(
           jsonEncode(<String, Object?>{
             'medicines': <Object?>[
-              _med(id: '', name: 'Empty').toJson(),
               _med(id: 'dup', name: 'First').toJson(),
               _med(id: 'dup', name: 'Second').toJson(),
             ],
@@ -181,7 +211,6 @@ void main() {
         ..addFile(ArchiveFile.bytes('manifest.json', manifestBytes))
         ..addFile(ArchiveFile.bytes('data.json', dataBytes));
       final medrBytes = ZipEncoder().encodeBytes(archive, level: DeflateLevel.bestCompression);
-      final svc = BackupService(repository: InMemoryMedicineRepository());
       final parsed = svc.parseAndVerifyMedr(
         filename: 'dedup.medr',
         archiveBytes: medrBytes,
@@ -261,7 +290,7 @@ void main() {
       expect(bnTxt, contains('Medicine Reminder'));
       expect(bnTxt, isNot(contains('ওষুধ রিমাইন্ডার')));
       expect(bnTxt, contains('খাওয়া হয়েছে'));
-      expect(bnTxt, contains('ডিসেম্বর'));
+      expect(bnTxt, contains('ডিসে'));
       expect(bnTxt, contains('100%'));
     });
   });

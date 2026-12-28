@@ -153,10 +153,17 @@ void main() {
         if (await dir.exists()) await dir.delete(recursive: true);
       });
       final store = PhotoStore(dir);
-      final keepName = await store.savePhotoBytes(Uint8List.fromList(<int>[1, 2, 3]));
-      final orphanName = await store.savePhotoBytes(Uint8List.fromList(<int>[4, 5, 6]));
+      final keepName = await store.savePhotoBytes(
+        Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4]),
+      );
+      final orphanName = await store.savePhotoBytes(
+        Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, 0xE0, 4, 5, 6, 7]),
+      );
 
-      final removed = await store.pruneOrphanPhotos(<String?>[keepName]);
+      final removed = await store.pruneOrphanPhotos(
+        <String?>[keepName],
+        graceWindow: Duration.zero,
+      );
       expect(removed, 1);
       expect(await store.readPhotoBytes(keepName), isNotNull);
       expect(await store.readPhotoBytes(orphanName), isNull);

@@ -1,4 +1,5 @@
 import 'package:medicine_reminder/core/time/date_key.dart';
+import 'package:medicine_reminder/core/time/time_of_day_key.dart';
 import 'package:medicine_reminder/domain/models/app_settings.dart';
 import 'package:medicine_reminder/domain/models/day_override.dart';
 import 'package:medicine_reminder/domain/models/dose_log.dart';
@@ -109,6 +110,126 @@ class InMemoryMedicineRepository implements MedicineRepository {
     for (final l in logs) {
       await upsertLog(l);
     }
+  }
+
+  @override
+  Future<DoseLog?> recordDoseWithStock({
+    required DoseLog log,
+    required double resolvedUnits,
+    required bool adjustStock,
+    required int nowMs,
+  }) async {
+    final prev = _logs[log.instanceKey];
+    final monotonicTs = prev != null && log.actionAtMs <= prev.actionAtMs
+        ? prev.actionAtMs + 1
+        : log.actionAtMs;
+    _logs[log.instanceKey] = DoseLog(
+      id: prev?.id ?? log.id,
+      medicineId: log.medicineId,
+      scheduledDate: log.scheduledDate,
+      scheduledTime: log.scheduledTime,
+      status: log.status,
+      actionAtMs: monotonicTs,
+      snoozeUntilMs: log.snoozeUntilMs,
+      unitsTaken: log.unitsTaken,
+      source: log.source,
+      clientActionId: log.clientActionId,
+      revision: (prev?.revision ?? 0) + 1,
+      note: log.note,
+    );
+    if (adjustStock) {
+      final med = _medicines[log.medicineId];
+      if (med?.stockOnHand != null) {
+        final wasTaken = prev?.status == DoseLogStatus.taken;
+        final isTaken = log.status == DoseLogStatus.taken;
+        var delta = 0.0;
+        if (!wasTaken && isTaken) {
+          delta = -resolvedUnits;
+        } else if (wasTaken && !isTaken) {
+          delta = prev?.unitsTaken ?? resolvedUnits;
+        }
+        if (delta != 0.0) {
+          final next = ((med!.stockOnHand! + delta) * 1000).round() / 1000.0;
+          _medicines[med.id] = med.copyWith(
+            stockOnHand: next < 0 ? 0.0 : next,
+            updatedAtMs: nowMs,
+          );
+        }
+      }
+    }
+    return prev;
+  }
+
+  @override
+  Future<int> migrateSlotTimeHistory({
+    required String medicineId,
+    required Map<String, String> oldToNewTimeIso,
+    DateKey? startDate,
+    DateKey? endDate,
+  }) async {
+    var moved = 0;
+    bool inRange(DateKey d) {
+      if (startDate != null && d.isBefore(startDate)) return false;
+      if (endDate != null && d.isAfter(endDate)) return false;
+      return true;
+    }
+
+    for (final entry in oldToNewTimeIso.entries) {
+      final oldTime = entry.key;
+      final newTime = entry.value;
+      if (oldTime == newTime) continue;
+      final matchingLogs = _logs.values
+          .where((l) =>
+              l.medicineId == medicineId &&
+              l.scheduledTime.iso == oldTime &&
+              inRange(l.scheduledDate))
+          .toList();
+      for (final l in matchingLogs) {
+        _logs.remove(l.instanceKey);
+        final parts = newTime.split(':');
+        final nt = TimeOfDayKey(int.parse(parts[0]), int.parse(parts[1]));
+        final updated = DoseLog(
+          id: l.id,
+          medicineId: l.medicineId,
+          scheduledDate: l.scheduledDate,
+          scheduledTime: nt,
+          status: l.status,
+          actionAtMs: l.actionAtMs,
+          snoozeUntilMs: l.snoozeUntilMs,
+          unitsTaken: l.unitsTaken,
+          source: l.source,
+          clientActionId: l.clientActionId,
+          revision: l.revision,
+          note: l.note,
+        );
+        _logs[updated.instanceKey] = updated;
+        moved++;
+      }
+      final matchingOvs = _overrides.values
+          .where((o) =>
+              o.medicineId == medicineId &&
+              o.timeKey?.iso == oldTime &&
+              inRange(o.overrideDate))
+          .toList();
+      for (final o in matchingOvs) {
+        final parts = newTime.split(':');
+        final nt = TimeOfDayKey(int.parse(parts[0]), int.parse(parts[1]));
+        _overrides[o.id] = DayOverride(
+          id: o.id,
+          medicineId: o.medicineId,
+          overrideDate: o.overrideDate,
+          timeKey: nt,
+          overrideType: o.overrideType,
+          pairedOverrideId: o.pairedOverrideId,
+          linkedDate: o.linkedDate,
+          unitsAmount: o.unitsAmount,
+          note: o.note,
+          createdAtMs: o.createdAtMs,
+        );
+        moved++;
+      }
+    }
+    return moved;
   }
 
   @override

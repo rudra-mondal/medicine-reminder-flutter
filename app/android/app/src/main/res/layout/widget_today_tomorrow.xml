@@ -5,10 +5,10 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_card"
     android:orientation="vertical"
-    android:paddingLeft="16dp"
-    android:paddingTop="14dp"
-    android:paddingRight="16dp"
-    android:paddingBottom="12dp">
+    android:paddingLeft="14dp"
+    android:paddingTop="10dp"
+    android:paddingRight="14dp"
+    android:paddingBottom="8dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -48,9 +48,9 @@
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="10dp"
-        android:layout_marginBottom="4dp"
-        android:background="#FFE6ECF3"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="2dp"
+        android:background="#3394A3B8"
         android:contentDescription="@null" />
 
     <TextView
@@ -69,10 +69,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:minHeight="48dp"
+        android:minHeight="40dp"
         android:orientation="horizontal"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp">
 
         <ImageView
             android:id="@+id/tt_check_1"
@@ -132,10 +132,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:minHeight="48dp"
+        android:minHeight="40dp"
         android:orientation="horizontal"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp">
 
         <ImageView
             android:id="@+id/tt_check_2"
@@ -195,10 +195,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:minHeight="48dp"
+        android:minHeight="40dp"
         android:orientation="horizontal"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp">
 
         <ImageView
             android:id="@+id/tt_check_3"
@@ -258,10 +258,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:minHeight="48dp"
+        android:minHeight="40dp"
         android:orientation="horizontal"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:paddingTop="3dp"
+        android:paddingBottom="3dp">
 
         <ImageView
             android:id="@+id/tt_check_4"

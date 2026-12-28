@@ -31,8 +31,10 @@ class TodayScreen extends StatelessWidget {
     final isDark = controller.settings.isDarkMode;
     final l10n = controller.l10n;
     final today = controller.today;
+    final yesterday = today.addDays(-1);
     final tomorrow = today.addDays(1);
     final summary = controller.summaryForDate(today);
+    final yesterdaySummary = controller.summaryForDate(yesterday);
     final tomorrowSummary = controller.summaryForDate(tomorrow);
 
     return Scaffold(
@@ -101,7 +103,7 @@ class TodayScreen extends StatelessWidget {
                   style: IconButton.styleFrom(
                     backgroundColor: p.toggleBg,
                     foregroundColor: p.toggleFg,
-                    minimumSize: const Size(44, 44),
+                    minimumSize: const Size(48, 48),
                   ),
                   icon: Icon(
                     isDark ? LucideIcons.sun : LucideIcons.moon,
@@ -113,6 +115,38 @@ class TodayScreen extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             _HeroStatusBanner(summary: summary, l10n: l10n),
+            if (yesterdaySummary.missedCount > 0) ...<Widget>[
+              const SizedBox(height: 10),
+              InkWell(
+                onTap: onOpenCalendar,
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: p.amberSoft,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: p.amber.withValues(alpha: 0.3)),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(LucideIcons.clockAlert, size: 18, color: p.amber),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.yesterdayMissedBanner(yesterdaySummary.missedCount),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: p.amber,
+                          ),
+                        ),
+                      ),
+                      Icon(LucideIcons.chevronRight, size: 18, color: p.amber),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             if (summary.status == DayStatus.empty) ...<Widget>[
               _EmptyStarterCard(
@@ -496,7 +530,10 @@ class _WeekPreviewStrip extends StatelessWidget {
               children: <Widget>[
                 for (final d in days)
                   Expanded(
-                    child: Container(
+                    child: Semantics(
+                      label:
+                          '${l10n.shortDateWithDay(d.date)}, ${d.status == DayStatus.allTaken ? l10n.legendTaken : (d.totalCount > 0 ? l10n.legendTake : l10n.legendRest)}',
+                      child: Container(
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
@@ -543,6 +580,7 @@ class _WeekPreviewStrip extends StatelessWidget {
                           ),
                         ],
                       ),
+                    ),
                     ),
                   ),
               ],

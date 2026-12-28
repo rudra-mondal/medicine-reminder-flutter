@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -11,6 +12,7 @@ val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
+val allowDebugSigning = project.findProperty("allowDebugSigning") == "true"
 
 android {
     namespace = "com.mondallabs.medicinereminder"
@@ -23,36 +25,48 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     defaultConfig {
         applicationId = "com.mondallabs.medicinereminder"
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        resourceConfigurations += listOf("en")
+    }
+
+    androidResources {
+        localeFilters += listOf("en", "bn")
     }
 
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
-            create("release") {
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
+            val req = listOf("keyAlias", "keyPassword", "storeFile", "storePassword")
+            val missing = req.filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+            if (missing.isEmpty()) {
+                create("release") {
+                    keyAlias = keystoreProperties.getProperty("keyAlias")
+                    keyPassword = keystoreProperties.getProperty("keyPassword")
+                    storeFile = file(keystoreProperties.getProperty("storeFile"))
+                    storePassword = keystoreProperties.getProperty("storePassword")
+                }
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
-                signingConfigs.getByName("release")
+            val releaseConfig = signingConfigs.findByName("release")
+            val isReleaseTask = gradle.startParameter.taskNames.any {
+                it.contains("release", ignoreCase = true)
+            }
+            if (releaseConfig != null) {
+                signingConfig = releaseConfig
+            } else if (isReleaseTask && !allowDebugSigning) {
+                throw GradleException(
+                    "Release signing config missing or incomplete (android/key.properties). " +
+                        "Pass -PallowDebugSigning=true only for local throwaway builds.",
+                )
             } else {
-                signingConfigs.getByName("debug")
+                signingConfig = signingConfigs.getByName("debug")
             }
             isMinifyEnabled = true
             isShrinkResources = true
@@ -61,12 +75,7 @@ android {
                 "proguard-rules.pro",
             )
         }
-    }
-
-    packaging {
-        jniLibs {
-            // App uses Android's built-in SQLite via sqflite; sqlite3 native lib is test-only (sqflite_common_ffi).
-            excludes += listOf("**/libsqlite3.so")
+        debug {
         }
     }
 
@@ -75,7 +84,25 @@ android {
     }
 }
 
-// Strip unused Lucide variable-weight fonts (~1.5 MB) and web service worker from merged assets.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
+}
+
+// Per-variant packaging excludes via AGP Variant API (never leak release excludes into debug!).
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.addAll(
+            listOf("**/libsqlite3.so", "lib/x86_64/**", "lib/x86/**"),
+        )
+    }
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.packaging.jniLibs.excludes.add("**/libsqlite3.so")
+    }
+}
+
+// Strip unused Lucide variable-weight fonts and web service worker from merged assets.
 tasks.configureEach {
     if (name.startsWith("merge") && name.endsWith("Assets")) {
         doLast {
@@ -84,7 +111,7 @@ tasks.configureEach {
                     dir.walkTopDown()
                         .filter { f ->
                             f.isFile && (
-                                f.name.startsWith("LucideVariable-") ||
+                                f.name.contains("LucideVariable-", ignoreCase = true) ||
                                     f.name == "notifications_service_worker.js"
                                 )
                         }

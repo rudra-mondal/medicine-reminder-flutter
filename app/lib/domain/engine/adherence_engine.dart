@@ -22,6 +22,8 @@ abstract final class AdherenceEngine {
     required DateTime now,
     String? filterMedicineId,
     int overdueGraceMinutes = ScheduleEngine.defaultOverdueGraceMinutes,
+    Map<String, QuantityCourseProjection>? precomputedProjections,
+    Map<String, DoseLog>? precomputedLogs,
   }) {
     final today = DateKey.fromDateTime(now);
     final days = ScheduleEngine.resolveRange(
@@ -33,6 +35,8 @@ abstract final class AdherenceEngine {
       now: now,
       filterMedicineId: filterMedicineId,
       overdueGraceMinutes: overdueGraceMinutes,
+      precomputedProjections: precomputedProjections,
+      precomputedLogs: precomputedLogs,
     );
 
     var taken = 0;
@@ -41,82 +45,99 @@ abstract final class AdherenceEngine {
     var pending = 0;
     var restDays = 0;
 
+    // Single-pass per-medicine aggregation (eliminates 1 + N resolveRange calls!).
+    final medLookup = <String, Medicine>{
+      for (final m in medicines)
+        if (filterMedicineId != null ? m.id == filterMedicineId : !m.isDeleted)
+          m.id: m,
+    };
+    final statsAcc = <String, _MedAcc>{
+      for (final entry in medLookup.entries) entry.key: _MedAcc(entry.value),
+    };
+
     for (final day in days) {
       if (day.status == DayStatus.restDay) {
         restDays++;
         continue;
       }
+      final dayMedStatuses = <String, _DayMedTallies>{};
       for (final d in day.doses) {
-        switch (d.state) {
-          case DoseState.taken:
-            taken++;
-          case DoseState.missed:
-            missed++;
-          case DoseState.skipped:
-            skipped++;
-          case DoseState.upcoming:
-          case DoseState.due:
-          case DoseState.snoozed:
-          case DoseState.overdue:
-            pending++;
+        final medId = d.medicine.id;
+        final isCountedInOverall = filterMedicineId != null || !d.medicine.isDeleted;
+        if (isCountedInOverall) {
+          switch (d.state) {
+            case DoseState.taken:
+              taken++;
+            case DoseState.missed:
+              missed++;
+            case DoseState.skipped:
+              skipped++;
+            case DoseState.upcoming:
+            case DoseState.due:
+            case DoseState.snoozed:
+            case DoseState.overdue:
+              pending++;
+          }
+        }
+        final acc = statsAcc[medId];
+        if (acc != null) {
+          final dt = dayMedStatuses.putIfAbsent(medId, () => _DayMedTallies());
+          dt.total++;
+          switch (d.state) {
+            case DoseState.taken:
+              acc.taken++;
+              dt.taken++;
+            case DoseState.missed:
+              acc.missed++;
+              dt.missed++;
+            case DoseState.skipped:
+              acc.skipped++;
+              dt.skipped++;
+            case DoseState.upcoming:
+            case DoseState.due:
+            case DoseState.snoozed:
+            case DoseState.overdue:
+              acc.pending++;
+          }
+        }
+      }
+
+      if (!day.date.isAfter(today)) {
+        for (final entry in dayMedStatuses.entries) {
+          final acc = statsAcc[entry.key]!;
+          final dt = entry.value;
+          if (dt.skipped == dt.total) continue;
+          if (dt.taken == dt.total || (dt.taken > 0 && dt.taken + dt.skipped == dt.total)) {
+            acc.runningStreak++;
+            if (acc.runningStreak > acc.bestStreak) {
+              acc.bestStreak = acc.runningStreak;
+            }
+          } else if (day.date == today && dt.missed == 0) {
+            continue;
+          } else {
+            acc.runningStreak = 0;
+          }
         }
       }
     }
 
     final (currentStreak, bestStreak) = _computeStreaks(days, today);
 
-    // Per-medicine breakdown.
-    final activeMeds = filterMedicineId != null
-        ? medicines.where((m) => m.id == filterMedicineId).toList()
-        : medicines.where((m) => !m.isDeleted).toList();
-
-    final perMed = <MedicineAdherenceStats>[];
-    for (final med in activeMeds) {
-      final medDays = ScheduleEngine.resolveRange(
-        start: start,
-        end: end,
-        medicines: <Medicine>[med],
-        overrides: overrides,
-        logs: logs,
-        now: now,
-        overdueGraceMinutes: overdueGraceMinutes,
-      );
-      var mTaken = 0;
-      var mMissed = 0;
-      var mSkipped = 0;
-      var mPending = 0;
-      for (final day in medDays) {
-        for (final d in day.doses) {
-          switch (d.state) {
-            case DoseState.taken:
-              mTaken++;
-            case DoseState.missed:
-              mMissed++;
-            case DoseState.skipped:
-              mSkipped++;
-            case DoseState.upcoming:
-            case DoseState.due:
-            case DoseState.snoozed:
-            case DoseState.overdue:
-              mPending++;
-          }
-        }
-      }
-      final (mCur, mBest) = _computeStreaks(medDays, today);
-      perMed.add(
-        MedicineAdherenceStats(
-          medicineId: med.id,
-          medicineName: med.name,
-          colorHex: med.colorHex,
-          takenCount: mTaken,
-          missedCount: mMissed,
-          skippedCount: mSkipped,
-          pendingCount: mPending,
-          currentStreak: mCur,
-          bestStreak: mBest,
-        ),
-      );
-    }
+    final perMed = statsAcc.values
+        .map(
+          (a) => MedicineAdherenceStats(
+            medicineId: a.med.id,
+            medicineName: a.med.name,
+            colorHex: a.med.colorHex,
+            takenCount: a.taken,
+            missedCount: a.missed,
+            skippedCount: a.skipped,
+            pendingCount: a.pending,
+            currentStreak: a.runningStreak,
+            bestStreak: a.bestStreak,
+          ),
+        )
+        .toList();
 
     // Sort lowest adherence first (with items having data ahead of empty items).
     perMed.sort((a, b) {
@@ -167,4 +188,22 @@ abstract final class AdherenceEngine {
 
     return (running, best);
   }
+}
+
+class _MedAcc {
+  _MedAcc(this.med);
+  final Medicine med;
+  int taken = 0;
+  int missed = 0;
+  int skipped = 0;
+  int pending = 0;
+  int runningStreak = 0;
+  int bestStreak = 0;
+}
+
+class _DayMedTallies {
+  int total = 0;
+  int taken = 0;
+  int missed = 0;
+  int skipped = 0;
 }

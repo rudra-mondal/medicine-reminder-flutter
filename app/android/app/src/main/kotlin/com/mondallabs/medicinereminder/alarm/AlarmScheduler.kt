@@ -18,16 +18,23 @@ import java.util.Calendar
 object AlarmScheduler {
     const val CHANNEL_STANDARD = "med_standard"
     const val CHANNEL_STICKY = "med_sticky"
+    const val CHANNEL_STICKY_SILENT = "med_sticky_silent"
     const val CHANNEL_ALARM = "med_alarm"
+    const val CHANNEL_ALARM_SERVICE = "med_alarm_service"
     const val CHANNEL_NAG = "med_nag"
 
     const val ACTION_FIRE_ALARM = "com.mondallabs.medicinereminder.ACTION_FIRE_ALARM"
     const val ACTION_MARK_TAKEN = "com.mondallabs.medicinereminder.ACTION_MARK_TAKEN"
+    const val ACTION_MARK_ALL_TAKEN = "com.mondallabs.medicinereminder.ACTION_MARK_ALL_TAKEN"
     const val ACTION_SNOOZE = "com.mondallabs.medicinereminder.ACTION_SNOOZE"
+    const val ACTION_SNOOZE_ALL = "com.mondallabs.medicinereminder.ACTION_SNOOZE_ALL"
     const val ACTION_SKIP = "com.mondallabs.medicinereminder.ACTION_SKIP"
     const val ACTION_MIDNIGHT = "com.mondallabs.medicinereminder.ACTION_MIDNIGHT_ROLLOVER"
 
     const val MIDNIGHT_REQUEST_CODE = 101
+    private const val RESERVED_MAX = 110L
+    private const val MAX_ID = 0x7FFFFFFEL
+    private const val ID_RANGE = MAX_ID - RESERVED_MAX
 
     const val EXTRA_NOTIF_ID = "notif_id"
     const val EXTRA_ROLE = "role"
@@ -46,28 +53,86 @@ object AlarmScheduler {
     const val EXTRA_SOURCE = "source"
     const val EXTRA_TRIGGER_MS = "trigger_ms"
     const val EXTRA_COLOR_HEX = "color_hex"
+    const val EXTRA_GROUP_ITEMS_JSON = "group_items_json"
+
+    /**
+     * Exact parity with Dart's `NotificationIdAllocator.forDose` (dual FNV-1a + Murmur3 fmix32).
+     * Guarantees Kotlin and Dart compute the exact same 31-bit notification/alarm ID.
+     */
+    fun forDoseId(
+        medicineId: String,
+        dateIso: String,
+        timeIso: String,
+        role: String,
+        nagIndex: Int = 0,
+    ): Int {
+        val input = "$medicineId|$dateIso|$timeIso|$role|$nagIndex"
+        var h = 0x811C9DC5L
+        for (i in input.indices) {
+            h = h xor input[i].code.toLong()
+            h = (h * 0x01000193L) and 0xFFFFFFFFL
+        }
+        var h2 = (0x9E3779B9L xor input.length.toLong()) and 0xFFFFFFFFL
+        for (i in input.length - 1 downTo 0) {
+            h2 = h2 xor input[i].code.toLong()
+            h2 = (h2 * 0x85EBCA6BL) and 0xFFFFFFFFL
+        }
+        val rotated = (((h2 shl 13) and 0xFFFFFFFFL) or (h2 ushr 19)) and 0xFFFFFFFFL
+        var mixed = (h xor rotated) and 0xFFFFFFFFL
+        mixed = (mixed xor (mixed ushr 16)) and 0xFFFFFFFFL
+        mixed = (mixed * 0x7FEB352DL) and 0xFFFFFFFFL
+        mixed = (mixed xor (mixed ushr 15)) and 0xFFFFFFFFL
+        mixed = (mixed * 0x846CA68BL) and 0xFFFFFFFFL
+        mixed = (mixed xor (mixed ushr 16)) and 0xFFFFFFFFL
+        val positive = mixed and 0x7FFFFFFFL
+        return (RESERVED_MAX + 1L + (positive % ID_RANGE)).toInt()
+    }
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val isBn = SnapshotStore.readSnapshot(context)?.optString("localeCode", "en") == "bn"
 
         val stdChannel = NotificationChannel(
             CHANNEL_STANDARD,
-            "Medicine Reminders",
+            if (isBn) "ওষুধের রিমাইন্ডার" else "Medicine Reminders",
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Scheduled dose reminders respecting phone ring volume."
+            description = if (isBn) {
+                "ফোনের সাধারণ ভলিউমে ওষুধ খাওয়ার সময় মনে করিয়ে দেয়।"
+            } else {
+                "Scheduled dose reminders respecting phone ring volume."
+            }
             enableVibration(true)
             setShowBadge(true)
         }
 
         val stickyChannel = NotificationChannel(
             CHANNEL_STICKY,
-            "Persistent Reminders",
+            if (isBn) "স্থায়ী রিমাইন্ডার" else "Persistent Reminders",
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Stays visible until you mark the medicine taken."
+            description = if (isBn) {
+                "খেয়েছি চাপ না দেওয়া পর্যন্ত নোটিফিকেশন থাকে।"
+            } else {
+                "Stays visible until you mark the medicine taken."
+            }
             enableVibration(true)
+            setShowBadge(true)
+        }
+
+        val stickySilentChannel = NotificationChannel(
+            CHANNEL_STICKY_SILENT,
+            if (isBn) "নীরব স্থায়ী কার্ড" else "Persistent Card (Silent)",
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = if (isBn) {
+                "ফুল-স্ক্রিন অ্যালার্মের সাথে নীরব স্থায়ী কার্ড রাখে।"
+            } else {
+                "Silent sticky card shown alongside an active full-screen alarm."
+            }
+            setSound(null, null)
+            enableVibration(false)
             setShowBadge(true)
         }
 
@@ -75,10 +140,14 @@ object AlarmScheduler {
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val alarmChannel = NotificationChannel(
             CHANNEL_ALARM,
-            "Full-Screen Alarms",
+            if (isBn) "ফুল-স্ক্রিন অ্যালার্ম" else "Full-Screen Alarms",
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Loud alarm alerts that wake the screen for important doses."
+            description = if (isBn) {
+                "জরুরি ওষুধের জন্য জোরে অ্যালার্ম ও স্ক্রিন চালু করে।"
+            } else {
+                "Loud alarm alerts that wake the screen for important doses."
+            }
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 600)
             setBypassDnd(true)
@@ -92,19 +161,41 @@ object AlarmScheduler {
             )
         }
 
-        val nagChannel = NotificationChannel(
-            CHANNEL_NAG,
-            "Follow-Up Reminders",
+        // Silent foreground service channel so MediaPlayer + Vibrator aren't doubled by channel audio.
+        val alarmServiceChannel = NotificationChannel(
+            CHANNEL_ALARM_SERVICE,
+            if (isBn) "চলমান অ্যালার্ম নিয়ন্ত্রণ" else "Active Alarm Controls",
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "Gentle repeat reminders if a dose is not yet marked taken."
+            description = if (isBn) {
+                "অ্যালার্ম বাজা অবস্থায় খেয়েছি বা পরে মনে করানোর বোতাম দেখায়।"
+            } else {
+                "Silent control notification displayed while an alarm rings."
+            }
+            setSound(null, null)
+            enableVibration(false)
+            lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+        }
+
+        val nagChannel = NotificationChannel(
+            CHANNEL_NAG,
+            if (isBn) "বারবার মনে করানো" else "Follow-Up Reminders",
+            NotificationManager.IMPORTANCE_HIGH,
+        ).apply {
+            description = if (isBn) {
+                "ওষুধ না খেলে পরে আবার মনে করিয়ে দেয়।"
+            } else {
+                "Gentle repeat reminders if a dose is not yet marked taken."
+            }
             enableVibration(true)
             setShowBadge(true)
         }
 
         nm.createNotificationChannel(stdChannel)
         nm.createNotificationChannel(stickyChannel)
+        nm.createNotificationChannel(stickySilentChannel)
         nm.createNotificationChannel(alarmChannel)
+        nm.createNotificationChannel(alarmServiceChannel)
         nm.createNotificationChannel(nagChannel)
     }
 
@@ -118,27 +209,29 @@ object AlarmScheduler {
     }
 
     /**
-     * Replaces all previously scheduled alarms cleanly with the new rolling horizon plan.
+     * Parses & validates [alarmsJson] FIRST before cancelling existing alarms so a corrupt
+     * payload can NEVER silently wipe scheduled alarms. Persists only future triggers.
      */
     fun syncPlan(context: Context, alarmsJson: String, midnightAtMs: Long) {
+        val parsed = try {
+            JSONArray(alarmsJson)
+        } catch (_: Throwable) {
+            return // Fail safe: keep previously armed alarms untouched!
+        }
+
         ensureChannels(context)
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-        // Cancel old planned IDs first to avoid orphan ghost alarms.
+        // Cancel old planned & snooze IDs first to avoid orphan ghost alarms.
         val oldIds = SnapshotStore.readActiveNotifIds(context)
         for (i in 0 until oldIds.length()) {
             val id = oldIds.optInt(i, -1)
             if (id > 0) cancelAlarmById(context, am, id)
         }
 
-        val nextIds = JSONArray()
-        val parsed = try {
-            JSONArray(alarmsJson)
-        } catch (_: Throwable) {
-            JSONArray()
-        }
-
         val now = System.currentTimeMillis()
+        val futureAlarms = JSONArray()
+        val nextIds = JSONArray()
         for (i in 0 until parsed.length()) {
             val item = parsed.optJSONObject(i) ?: continue
             val triggerMs = item.optLong("triggerAtMs", 0L)
@@ -147,14 +240,15 @@ object AlarmScheduler {
 
             scheduleSingleItem(context, am, item)
             nextIds.put(id)
+            futureAlarms.put(item)
         }
 
         SnapshotStore.saveActiveNotifIds(context, nextIds.toString())
-        SnapshotStore.savePlannedAlarms(context, alarmsJson, midnightAtMs)
+        SnapshotStore.savePlannedAlarms(context, futureAlarms.toString(), midnightAtMs)
         scheduleMidnightRollover(context, am, midnightAtMs)
     }
 
-    /** Re-arms upcoming persisted alarms after device reboot / clock change / upgrade. */
+    /** Re-arms upcoming persisted alarms (including persisted native snoozes) after reboot / clock change. */
     fun rescheduleFromStore(context: Context) {
         val alarms = SnapshotStore.readPlannedAlarms(context)
         val midnight = computeNextMidnightMs()
@@ -182,7 +276,7 @@ object AlarmScheduler {
             putExtra(EXTRA_STICKY, item.optBoolean("isPersistentSticky", false))
             putExtra(EXTRA_SNOOZE_MIN, item.optInt("snoozeMinutes", 15).coerceIn(5, 120))
             putExtra(EXTRA_PHOTO_REL, item.optString("photoRelPath", ""))
-            putExtra(EXTRA_COLOR_HEX, item.optInt("colorHex", 0xFF0D7C72.toInt()))
+            putExtra(EXTRA_COLOR_HEX, item.optInt("colorHex", 0xFF1F3F6B.toInt()))
         }
 
         val pi = PendingIntent.getBroadcast(
@@ -209,10 +303,11 @@ object AlarmScheduler {
         fullScreen: Boolean,
         sticky: Boolean,
         photoRel: String,
+        triggerAtMsOverride: Long? = null,
     ): Long {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val clampedMin = snoozeMinutes.coerceIn(5, 120)
-        val triggerMs = System.currentTimeMillis() + clampedMin * 60_000L
+        val triggerMs = triggerAtMsOverride ?: (System.currentTimeMillis() + clampedMin * 60_000L)
 
         val snoozeTitleFmt = SnapshotStore.readSnapshot(context)
             ?.optJSONObject("strings")
@@ -238,6 +333,9 @@ object AlarmScheduler {
             .put("photoRelPath", photoRel)
             .put("triggerAtMs", triggerMs)
         scheduleSingleItem(context, am, obj)
+
+        // Track snooze in SnapshotStore so reboot/pause/delete/syncPlan never drops or leaks it.
+        SnapshotStore.upsertActiveAlarm(context, obj)
         return triggerMs
     }
 
@@ -250,6 +348,8 @@ object AlarmScheduler {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val planned = SnapshotStore.readPlannedAlarms(context)
+        val remaining = JSONArray()
+        val removedIds = mutableSetOf<Int>()
         for (i in 0 until planned.length()) {
             val item = planned.optJSONObject(i) ?: continue
             if (item.optString("medicineId") == medicineId &&
@@ -260,13 +360,41 @@ object AlarmScheduler {
                 if (id > 0) {
                     cancelAlarmById(context, am, id)
                     nm.cancel(id)
+                    removedIds.add(id)
                 }
+            } else {
+                remaining.put(item)
             }
         }
-        // Also clear any snooze IDs generated deterministically for this dose.
-        val snoozeKeyId = (("$medicineId|$dateIso|$timeIso|snooze".hashCode() and 0x7FFFFFFF) % 1_900_000_000) + 10_000
-        cancelAlarmById(context, am, snoozeKeyId)
-        nm.cancel(snoozeKeyId)
+        val snoozeId = forDoseId(medicineId, dateIso, timeIso, "snooze", 0)
+        cancelAlarmById(context, am, snoozeId)
+        nm.cancel(snoozeId)
+        removedIds.add(snoozeId)
+        SnapshotStore.savePlannedAlarms(context, remaining.toString(), SnapshotStore.readMidnightAtMs(context))
+        SnapshotStore.removeActiveNotifIds(context, removedIds)
+    }
+
+    fun cancelMedicineAlarms(context: Context, medicineId: String) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val planned = SnapshotStore.readPlannedAlarms(context)
+        val remaining = JSONArray()
+        val removedIds = mutableSetOf<Int>()
+        for (i in 0 until planned.length()) {
+            val item = planned.optJSONObject(i) ?: continue
+            if (item.optString("medicineId") == medicineId) {
+                val id = item.optInt("id", -1)
+                if (id > 0) {
+                    cancelAlarmById(context, am, id)
+                    nm.cancel(id)
+                    removedIds.add(id)
+                }
+            } else {
+                remaining.put(item)
+            }
+        }
+        SnapshotStore.savePlannedAlarms(context, remaining.toString(), SnapshotStore.readMidnightAtMs(context))
+        SnapshotStore.removeActiveNotifIds(context, removedIds)
     }
 
     fun cancelIds(context: Context, ids: List<Int>) {

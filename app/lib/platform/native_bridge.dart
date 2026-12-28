@@ -64,11 +64,19 @@ abstract class NativeBridge {
     required List<int> ids,
   });
 
+  Future<void> cancelMedicineAlarms(String medicineId);
+
   Future<void> refreshWidgets(String snapshotJson);
 
   Future<List<PendingNativeAction>> getPendingNativeActions();
 
   Future<void> ackPendingNativeActions(List<String> actionIds);
+
+  Future<void> clearPendingNativeActions();
+
+  Future<String?> consumeInitialTab();
+
+  void setOpenTabHandler(void Function(String tab)? handler);
 
   Future<String?> saveDocumentFile({
     required String subfolder,
@@ -84,11 +92,11 @@ abstract class NativeBridge {
     required String mimeType,
   });
 
-  Future<void> sendTestNotification();
+  Future<bool> sendTestNotification();
 
-  Future<void> requestNotificationPermission();
+  Future<bool> requestNotificationPermission();
 
-  Future<void> previewFullScreenAlarm();
+  Future<void> previewFullScreenAlarm({int snoozeMinutes = 15});
 
   Future<SystemHealthStatus> checkSystemHealth();
 
@@ -151,6 +159,19 @@ class MethodChannelNativeBridge implements NativeBridge {
   }
 
   @override
+  Future<void> cancelMedicineAlarms(String medicineId) async {
+    if (medicineId.isEmpty) return;
+    try {
+      await _channel.invokeMethod<bool>(
+        'cancelMedicineAlarms',
+        <String, Object?>{'medicineId': medicineId},
+      );
+    } on Object {
+      // Ignore on unsupported hosts.
+    }
+  }
+
+  @override
   Future<void> refreshWidgets(String snapshotJson) async {
     try {
       await _channel.invokeMethod<bool>('refreshWidgets', <String, Object?>{
@@ -188,6 +209,38 @@ class MethodChannelNativeBridge implements NativeBridge {
     } on Object {
       // Ignore on unsupported hosts.
     }
+  }
+
+  @override
+  Future<void> clearPendingNativeActions() async {
+    try {
+      await _channel.invokeMethod<bool>('clearPendingNativeActions');
+    } on Object {
+      // Ignore on unsupported hosts.
+    }
+  }
+
+  @override
+  Future<String?> consumeInitialTab() async {
+    try {
+      return await _channel.invokeMethod<String>('consumeInitialTab');
+    } on Object {
+      return null;
+    }
+  }
+
+  @override
+  void setOpenTabHandler(void Function(String tab)? handler) {
+    if (handler == null) {
+      _channel.setMethodCallHandler(null);
+      return;
+    }
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'openTab') {
+        final tab = call.arguments?.toString();
+        if (tab != null && tab.isNotEmpty) handler(tab);
+      }
+    });
   }
 
   @override
@@ -235,27 +288,31 @@ class MethodChannelNativeBridge implements NativeBridge {
   }
 
   @override
-  Future<void> sendTestNotification() async {
+  Future<bool> sendTestNotification() async {
     try {
-      await _channel.invokeMethod<bool>('sendTestNotification');
+      return await _channel.invokeMethod<bool>('sendTestNotification') == true;
     } on Object {
-      // Ignore.
+      return false;
     }
   }
 
   @override
-  Future<void> requestNotificationPermission() async {
+  Future<bool> requestNotificationPermission() async {
     try {
-      await _channel.invokeMethod<bool>('requestNotificationPermission');
+      return await _channel.invokeMethod<bool>('requestNotificationPermission') ==
+          true;
     } on Object {
-      // Ignore.
+      return false;
     }
   }
 
   @override
-  Future<void> previewFullScreenAlarm() async {
+  Future<void> previewFullScreenAlarm({int snoozeMinutes = 15}) async {
     try {
-      await _channel.invokeMethod<bool>('previewFullScreenAlarm');
+      await _channel.invokeMethod<bool>(
+        'previewFullScreenAlarm',
+        <String, Object?>{'snoozeMinutes': snoozeMinutes},
+      );
     } on Object {
       // Ignore.
     }
@@ -326,6 +383,32 @@ class NoopNativeBridge implements NativeBridge {
   }) async {}
 
   @override
+  Future<void> cancelMedicineAlarms(String medicineId) async {
+    cancelledMedicineIds.add(medicineId);
+  }
+
+  @override
+  Future<void> clearPendingNativeActions() async {
+    queuedActions.clear();
+  }
+
+  @override
+  Future<String?> consumeInitialTab() async {
+    final t = pendingInitialTab;
+    pendingInitialTab = null;
+    return t;
+  }
+
+  @override
+  void setOpenTabHandler(void Function(String tab)? handler) {
+    openTabHandler = handler;
+  }
+
+  final List<String> cancelledMedicineIds = <String>[];
+  String? pendingInitialTab;
+  void Function(String tab)? openTabHandler;
+
+  @override
   Future<SystemHealthStatus> checkSystemHealth() async =>
       SystemHealthStatus.fallback;
 
@@ -337,7 +420,7 @@ class NoopNativeBridge implements NativeBridge {
   Future<bool> openSystemSetting(String target) async => true;
 
   @override
-  Future<void> previewFullScreenAlarm() async {}
+  Future<void> previewFullScreenAlarm({int snoozeMinutes = 15}) async {}
 
   @override
   Future<void> refreshWidgets(String snapshotJson) async {
@@ -369,10 +452,10 @@ class NoopNativeBridge implements NativeBridge {
   }
 
   @override
-  Future<void> sendTestNotification() async {}
+  Future<bool> sendTestNotification() async => true;
 
   @override
-  Future<void> requestNotificationPermission() async {}
+  Future<bool> requestNotificationPermission() async => true;
 
   @override
   Future<void> syncAlarms({

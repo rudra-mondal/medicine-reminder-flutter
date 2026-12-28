@@ -44,8 +44,10 @@ void main() {
   });
 
   test('round-trips medicines, overrides, logs, dark/bn settings & raw binary thumbnails in .medr', () async {
-    // 10 KB pseudo-binary thumbnail bytes
-    final photoBytes = Uint8List.fromList(List<int>.generate(10240, (i) => (i * 37) & 0xFF));
+    // 10 KB valid JPEG-header binary thumbnail bytes
+    final photoBytes = Uint8List.fromList(
+      <int>[0xFF, 0xD8, 0xFF, 0xE0, ...List<int>.generate(10236, (i) => (i * 37) & 0xFF)],
+    );
     final photoName = await photoStore.savePhotoBytes(photoBytes, ext: 'jpg');
 
     final med = Medicine(
@@ -126,7 +128,9 @@ void main() {
     // Simulate reinstall into a fresh repo that has a stale orphan photo we expect pruned.
     final freshRepo = InMemoryMedicineRepository();
     final freshPhotos = PhotoStore(Directory('${tempDir.path}/fresh_photos'));
-    final stalePhoto = await freshPhotos.savePhotoBytes(Uint8List.fromList(<int>[9, 9, 9]));
+    final stalePhoto = await freshPhotos.savePhotoBytes(
+      Uint8List.fromList(<int>[0xFF, 0xD8, 0xFF, 0xE0, 9, 9, 9, 9]),
+    );
     final freshService = BackupService(repository: freshRepo, photoStore: freshPhotos);
     final rollback = File('${tempDir.path}/pre_restore_rollback.medr');
 
@@ -200,7 +204,9 @@ void main() {
   });
 
   test('detects tampered data.json, tampered photo bytes & extra unlisted photo files', () async {
-    final photo = Uint8List.fromList(List<int>.generate(32, (i) => i + 1));
+    final photo = Uint8List.fromList(
+      <int>[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, ...List<int>.generate(24, (i) => i + 1)],
+    );
     final photoName = await photoStore.savePhotoBytes(photo, ext: 'png');
     await repo.upsertMedicine(
       Medicine(

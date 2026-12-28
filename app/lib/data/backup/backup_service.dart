@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
@@ -14,10 +15,35 @@ import '../../domain/models/medicine.dart';
 import '../../domain/repositories/medicine_repository.dart';
 import '../media/photo_store.dart';
 
+/// Top-level helper executed inside [Isolate.run] to keep Deflate-9 off the UI thread.
+Uint8List _encodeMedrZipBytes(
+  Uint8List manifestBytes,
+  Uint8List dataBytes,
+  List<String> sortedPhotoKeys,
+  List<Uint8List> sortedPhotoBytes,
+  int exportedAtMs,
+) {
+  final archive = Archive()
+    ..addFile(ArchiveFile.bytes('manifest.json', manifestBytes))
+    ..addFile(ArchiveFile.bytes('data.json', dataBytes));
+
+  for (var i = 0; i < sortedPhotoKeys.length; i++) {
+    final name = sortedPhotoKeys[i];
+    final raw = sortedPhotoBytes[i];
+    archive.addFile(ArchiveFile.noCompress('photos/$name', raw.length, raw));
+  }
+
+  return ZipEncoder().encodeBytes(
+    archive,
+    level: DeflateLevel.bestCompression,
+    modified: DateTime.fromMillisecondsSinceEpoch(exportedAtMs, isUtc: true),
+  );
+}
+
 /// Ultra-compressed, per-file SHA-256 verified `.medr` archive backup & restore engine.
 ///
 /// Archive layout (ZIP):
-/// - `manifest.json`  (Deflate level 9 — format signature, schema v2, per-entry SHA-256)
+/// - `manifest.json`  (Deflate level 9 — format signature, schema v4, per-entry SHA-256)
 /// - `data.json`      (Deflate level 9 — medicines, overrides, doseLogs, settings; zero base64)
 /// - `photos/*.jpg|png` (STORE / no double-compression — raw binary thumbnails)
 class BackupService {
@@ -64,8 +90,11 @@ class BackupService {
 
     final sortedPhotoKeys = photos.keys.toList()..sort();
     final photoSha256s = <String, String>{};
+    final sortedPhotoBytes = <Uint8List>[];
     for (final name in sortedPhotoKeys) {
-      photoSha256s[name] = sha256.convert(photos[name]!).toString();
+      final raw = photos[name]!;
+      photoSha256s[name] = sha256.convert(raw).toString();
+      sortedPhotoBytes.add(raw);
     }
 
     final manifestMap = <String, Object?>{
@@ -84,20 +113,14 @@ class BackupService {
     };
     final manifestBytes = Uint8List.fromList(utf8.encode(jsonEncode(manifestMap)));
 
-    final archive = Archive()
-      ..addFile(ArchiveFile.bytes('manifest.json', manifestBytes))
-      ..addFile(ArchiveFile.bytes('data.json', dataBytes));
-
-    for (final name in sortedPhotoKeys) {
-      final raw = photos[name]!;
-      // Already-compressed JPEG/PNG bytes use STORE to avoid wasting CPU/battery on low-RAM phones.
-      archive.addFile(ArchiveFile.noCompress('photos/$name', raw.length, raw));
-    }
-
-    final encoded = ZipEncoder().encodeBytes(
-      archive,
-      level: DeflateLevel.bestCompression,
-      modified: DateTime.fromMillisecondsSinceEpoch(exportedAtMs, isUtc: true),
+    final encoded = await Isolate.run(
+      () => _encodeMedrZipBytes(
+        manifestBytes,
+        dataBytes,
+        sortedPhotoKeys,
+        sortedPhotoBytes,
+        exportedAtMs,
+      ),
     );
 
     final envelope = BackupEnvelope(
@@ -160,6 +183,13 @@ class BackupService {
               : 'This file is not a valid .medr archive.',
         ),
       );
+    }
+
+    // Pre-scan the ZIP Central Directory BEFORE calling ZipDecoder so symlink bombs,
+    // excessive entry counts, and cumulative uncompressed zip bombs are rejected with zero allocation.
+    final preScanError = _preScanZipCentralDirectory(archiveBytes, isBangla: isBangla);
+    if (preScanError != null) {
+      return Err(preScanError);
     }
 
     final Archive decodedArchive;
@@ -405,6 +435,16 @@ class BackupService {
 
     final rawPhotoShas = manifest['photoSha256s'];
     final expectedPhotoShas = <String, String>{};
+    if (rawPhotoShas != null && rawPhotoShas is! Map) {
+      return Err(
+        AppError(
+          AppErrorCode.backupCorrupt,
+          isBangla
+              ? 'ব্যাকআপের ছবির তালিকা সঠিক নয়।'
+              : 'Invalid thumbnail checksum map in backup manifest.',
+        ),
+      );
+    }
     if (rawPhotoShas is Map) {
       for (final entry in rawPhotoShas.entries) {
         final photoName = entry.key.toString();
@@ -424,7 +464,7 @@ class BackupService {
       }
     }
 
-    // Reject missing photos, tampered photo bytes, or unlisted extra files in photos/.
+    // Validate photo magic bytes as well as checksum inventory.
     if (extractedPhotos.length != expectedPhotoShas.length) {
       return Err(
         AppError(
@@ -437,7 +477,9 @@ class BackupService {
     }
     for (final entry in expectedPhotoShas.entries) {
       final raw = extractedPhotos[entry.key];
-      if (raw == null || sha256.convert(raw).toString() != entry.value) {
+      if (raw == null ||
+          sha256.convert(raw).toString() != entry.value ||
+          !PhotoStore.isValidImageBytes(raw)) {
         return Err(
           AppError(
             AppErrorCode.backupChecksumMismatch,
@@ -469,6 +511,35 @@ class BackupService {
       final rawLogs = payloadMap['doseLogs'];
       final rawSettings = payloadMap['settings'];
 
+      final rawCounts = manifest['counts'];
+      if (rawCounts != null && rawCounts is! Map) {
+        return Err(
+          AppError(
+            AppErrorCode.backupCorrupt,
+            isBangla ? 'ব্যাকআপের হিসাব সঠিক নয়।' : 'Invalid counts block in backup manifest.',
+          ),
+        );
+      }
+      if (rawCounts is Map) {
+        final expectedMeds = (rawCounts['medicines'] as num?)?.toInt();
+        final expectedOvs = (rawCounts['overrides'] as num?)?.toInt();
+        final expectedLogs = (rawCounts['doseLogs'] as num?)?.toInt();
+        final expectedPhotos = (rawCounts['photos'] as num?)?.toInt();
+        if ((expectedMeds != null && rawMeds is List && rawMeds.length != expectedMeds) ||
+            (expectedOvs != null && rawOvs is List && rawOvs.length != expectedOvs) ||
+            (expectedLogs != null && rawLogs is List && rawLogs.length != expectedLogs) ||
+            (expectedPhotos != null && extractedPhotos.length != expectedPhotos)) {
+          return Err(
+            AppError(
+              AppErrorCode.backupChecksumMismatch,
+              isBangla
+                  ? 'ব্যাকআপের তথ্যের সংখ্যার সাথে মিল নেই।'
+                  : 'Backup record counts do not match manifest.',
+            ),
+          );
+        }
+      }
+
       final seenMedIds = <String>{};
       final medicines = (rawMeds is List ? rawMeds : const <Object?>[])
           .whereType<Map<Object?, Object?>>()
@@ -487,16 +558,29 @@ class BackupService {
 
       final medIds = seenMedIds;
 
+      final seenOvIds = <String>{};
       final overrides = (rawOvs is List ? rawOvs : const <Object?>[])
           .whereType<Map<Object?, Object?>>()
           .map((o) => DayOverride.fromJson(o.cast<String, Object?>()))
-          .where((o) => medIds.contains(o.medicineId))
+          .where((o) => medIds.contains(o.medicineId) && seenOvIds.add(o.id))
           .toList();
 
+      final seenLogIds = <String>{};
+      final seenClientActionIds = <String>{};
+      final seenInstanceKeys = <String>{};
       final logs = (rawLogs is List ? rawLogs : const <Object?>[])
           .whereType<Map<Object?, Object?>>()
           .map((l) => DoseLog.fromJson(l.cast<String, Object?>()))
-          .where((l) => medIds.contains(l.medicineId))
+          .where((l) {
+            if (!medIds.contains(l.medicineId)) return false;
+            if (!seenLogIds.add(l.id)) return false;
+            if (!seenInstanceKeys.add(l.instanceKey)) return false;
+            if (l.clientActionId != null &&
+                !seenClientActionIds.add(l.clientActionId!)) {
+              return false;
+            }
+            return true;
+          })
           .toList();
 
       final settings = rawSettings is Map
@@ -533,12 +617,15 @@ class BackupService {
   }
 
   /// Applies a verified [BackupEnvelope] atomically after writing a safety pre-restore `.medr` snapshot.
+  /// Photos are staged first and swapped into place ONLY after SQLite commits cleanly.
   Future<AppResult<void>> applyRestore(
     BackupEnvelope envelope, {
     File? safetyRollbackFile,
     required int nowMs,
     String appVersion = '1.0.0',
+    bool isBangla = false,
   }) async {
+    StagedPhotoRestore? staged;
     try {
       if (safetyRollbackFile != null) {
         final (rollbackBytes, _) = await createMedrArchive(
@@ -551,7 +638,7 @@ class BackupService {
       }
 
       if (photoStore != null && envelope.payload.photosBytes.isNotEmpty) {
-        await photoStore!.restorePhotosBytes(envelope.payload.photosBytes);
+        staged = await photoStore!.stagePhotosBytes(envelope.payload.photosBytes);
       }
 
       await repository.replaceAllData(
@@ -561,11 +648,17 @@ class BackupService {
         settings: envelope.payload.settings,
       );
 
-      // Clean up stale pre-restore photos so storage stays lean.
+      if (photoStore != null && staged != null) {
+        await photoStore!.commitStagedPhotos(staged);
+        staged = null;
+      }
+
+      // Clean up stale pre-restore photos so storage stays lean (zero grace window right after restore).
       if (photoStore != null) {
         try {
           await photoStore!.pruneOrphanPhotos(
             envelope.payload.medicines.map((m) => m.photoRelPath),
+            graceWindow: Duration.zero,
           );
         } on Object {
           // Non-fatal maintenance.
@@ -573,10 +666,172 @@ class BackupService {
       }
       return const Ok(null);
     } on Object catch (e) {
+      if (photoStore != null && staged != null) {
+        await photoStore!.discardStagedPhotos(staged);
+      }
       return Err(
-        AppError(AppErrorCode.database, 'Failed to restore backup safely.', cause: e),
+        AppError(
+          AppErrorCode.database,
+          isBangla
+              ? 'ব্যাকআপ রিস্টোর করা যায়নি। আপনার আগের তথ্য নিরাপদ আছে।'
+              : 'Failed to restore backup safely. Your existing data is untouched.',
+          cause: e,
+        ),
       );
     }
+  }
+
+  /// Zero-allocation Central Directory pre-scan defending against symlink bombs,
+  /// excessive entry counts, non-standard methods, path traversal, and zip bombs.
+  static AppError? _preScanZipCentralDirectory(
+    Uint8List bytes, {
+    required bool isBangla,
+  }) {
+    if (bytes.length < 22) {
+      return AppError(
+        AppErrorCode.backupCorrupt,
+        isBangla ? 'ব্যাকআপ আর্কাইভটি সম্পূর্ণ নয়।' : 'Backup archive is truncated.',
+      );
+    }
+    final bd = ByteData.sublistView(bytes);
+    final minOffset = bytes.length - 65557 < 0 ? 0 : bytes.length - 65557;
+    var eocdOffset = -1;
+    for (var i = bytes.length - 22; i >= minOffset; i--) {
+      if (bd.getUint32(i, Endian.little) == 0x06054b50) {
+        eocdOffset = i;
+        break;
+      }
+    }
+    if (eocdOffset < 0) {
+      return AppError(
+        AppErrorCode.backupCorrupt,
+        isBangla ? 'ব্যাকআপ সূচি পাওয়া যায়নি।' : 'ZIP central directory marker not found.',
+      );
+    }
+
+    final totalEntries = bd.getUint16(eocdOffset + 10, Endian.little);
+    final cdSize = bd.getUint32(eocdOffset + 12, Endian.little);
+    final cdOffset = bd.getUint32(eocdOffset + 16, Endian.little);
+    if (totalEntries == 0xFFFF || cdSize == 0xFFFFFFFF || cdOffset == 0xFFFFFFFF) {
+      return AppError(
+        AppErrorCode.backupTooLarge,
+        isBangla ? 'ZIP64 ফরম্যাট সমর্থিত নয়।' : 'ZIP64 archives are not supported.',
+      );
+    }
+    if (totalEntries > InputValidator.maxMedrEntries) {
+      return AppError(
+        AppErrorCode.backupTooLarge,
+        isBangla ? 'ব্যাকআপ ফাইলে অতিরিক্ত ফাইল রয়েছে।' : 'Backup archive contains too many entries.',
+      );
+    }
+    if (cdOffset + cdSize > bytes.length) {
+      return AppError(
+        AppErrorCode.backupCorrupt,
+        isBangla ? 'ব্যাকআপ আর্কাইভটি ক্ষতিগ্রস্ত।' : 'ZIP central directory is out of bounds.',
+      );
+    }
+
+    final seenNames = <String>{};
+    var cursor = cdOffset;
+    var cumulativeUncompressed = 0;
+
+    for (var i = 0; i < totalEntries; i++) {
+      if (cursor + 46 > bytes.length ||
+          bd.getUint32(cursor, Endian.little) != 0x02014b50) {
+        return AppError(
+          AppErrorCode.backupCorrupt,
+          isBangla ? 'ব্যাকআপ আর্কাইভটি ক্ষতিগ্রস্ত।' : 'Malformed ZIP directory header.',
+        );
+      }
+      final method = bd.getUint16(cursor + 10, Endian.little);
+      final uncompressedSize = bd.getUint32(cursor + 24, Endian.little);
+      final nameLen = bd.getUint16(cursor + 28, Endian.little);
+      final extraLen = bd.getUint16(cursor + 30, Endian.little);
+      final commentLen = bd.getUint16(cursor + 32, Endian.little);
+      final extAttrs = bd.getUint32(cursor + 38, Endian.little);
+      final nextCursor = cursor + 46 + nameLen + extraLen + commentLen;
+      if (nextCursor > bytes.length) {
+        return AppError(
+          AppErrorCode.backupCorrupt,
+          isBangla ? 'ব্যাকআপ আর্কাইভটি ক্ষতিগ্রস্ত।' : 'Truncated ZIP entry header.',
+        );
+      }
+
+      // Unix symlink check: S_IFLNK (0xA000) in upper 16 bits of external attributes.
+      final unixMode = (extAttrs >>> 16) & 0xF000;
+      if (unixMode == 0xA000) {
+        return AppError(
+          AppErrorCode.backupCorrupt,
+          isBangla
+              ? 'অনিরাপদ ব্যাকআপ ফাইল বাতিল করা হয়েছে।'
+              : 'Unsafe archive entry (symlink) rejected.',
+        );
+      }
+
+      if (method != 0 && method != 8) {
+        return AppError(
+          AppErrorCode.backupCorrupt,
+          isBangla ? 'অসমর্থিত কম্প্রেশন মেথড।' : 'Unsupported ZIP compression method.',
+        );
+      }
+
+      final name = utf8.decode(
+        bytes.sublist(cursor + 46, cursor + 46 + nameLen),
+        allowMalformed: true,
+      );
+      if (name != 'photos/' && !PathGuard.isSafeMedrEntryPath(name)) {
+        return AppError(
+          AppErrorCode.backupCorrupt,
+          isBangla
+              ? 'ব্যাকআপ ফাইলে অনিরাপদ পাথ পাওয়া গেছে।'
+              : 'Unsafe file path rejected inside .medr archive.',
+        );
+      }
+      if (!seenNames.add(name)) {
+        return AppError(
+          AppErrorCode.backupCorrupt,
+          isBangla
+              ? 'ব্যাকআপ ফাইলে ডুপ্লিকেট ফাইল পাওয়া গেছে।'
+              : 'Duplicate entry detected inside .medr archive.',
+        );
+      }
+
+      // Enforce per-entry and cumulative uncompressed caps BEFORE ZipDecoder allocates anything.
+      if (name == 'manifest.json' && uncompressedSize > InputValidator.maxMedrManifestBytes) {
+        return AppError(
+          AppErrorCode.backupTooLarge,
+          isBangla ? 'মেনিফেস্ট ফাইলটি খুব বড়।' : 'Backup manifest exceeds size limit.',
+        );
+      }
+      if (name == 'data.json' && uncompressedSize > InputValidator.maxBackupBytes) {
+        return AppError(
+          AppErrorCode.backupTooLarge,
+          isBangla ? 'ব্যাকআপ ডেটা 10 MB সীমার চেয়ে বড়।' : 'Backup data exceeds 10 MB limit.',
+        );
+      }
+      if (name.startsWith('photos/') &&
+          name != 'photos/' &&
+          (uncompressedSize == 0 || uncompressedSize > PhotoStore.maxPhotoBytes)) {
+        return AppError(
+          AppErrorCode.backupTooLarge,
+          isBangla
+              ? 'ব্যাকআপের একটি ছবি 512 KB সীমার চেয়ে বড়।'
+              : 'A thumbnail inside the backup exceeds the 512 KB cap.',
+        );
+      }
+
+      cumulativeUncompressed += uncompressedSize;
+      if (cumulativeUncompressed > InputValidator.maxMedrUncompressedTotalBytes) {
+        return AppError(
+          AppErrorCode.backupTooLarge,
+          isBangla
+              ? 'ব্যাকআপ ফাইলটি 25 MB সীমা পার করেছে।'
+              : 'Expanded archive exceeds the 25 MB safety limit.',
+        );
+      }
+      cursor = nextCursor;
+    }
+    return null;
   }
 
   static bool _hasZipMagic(Uint8List bytes) {
@@ -591,7 +846,24 @@ class BackupService {
     Map<String, Object?> payload, {
     required int fromVersion,
   }) {
-    // Future non-destructive schema migrations live here.
-    return payload;
+    final normalized = Map<String, Object?>.of(payload);
+    if (fromVersion < 2) {
+      normalized.putIfAbsent('overrides', () => const <Object?>[]);
+      normalized.putIfAbsent('doseLogs', () => const <Object?>[]);
+      normalized.putIfAbsent('settings', () => const <String, Object?>{});
+    }
+    if (fromVersion < 3) {
+      final rawMeds = normalized['medicines'];
+      if (rawMeds is List) {
+        normalized['medicines'] = rawMeds.map((entry) {
+          if (entry is! Map) return entry;
+          final map = Map<String, Object?>.of(entry.cast<String, Object?>());
+          map.putIfAbsent('endMode', () => map['endDate'] != null ? 'date' : 'never');
+          map.putIfAbsent('unitsPerDose', () => 1.0);
+          return map;
+        }).toList();
+      }
+    }
+    return normalized;
   }
 }

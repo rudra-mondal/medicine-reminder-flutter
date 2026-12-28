@@ -16,6 +16,30 @@ class SqliteMedicineRepository implements MedicineRepository {
   final Database _db;
   static const String _settingsRowKey = 'app_settings_v1';
 
+  List<T> _safeMapRows<T>(
+    List<Map<String, Object?>> rows,
+    T Function(Map<String, Object?> row) mapper,
+  ) {
+    final result = <T>[];
+    for (final row in rows) {
+      final parsed = _safeMapOne(row, mapper);
+      if (parsed != null) result.add(parsed);
+    }
+    return result;
+  }
+
+  T? _safeMapOne<T>(
+    Map<String, Object?> row,
+    T Function(Map<String, Object?> row) mapper,
+  ) {
+    try {
+      return mapper(row);
+    } on Object {
+      // Skip corrupt SQLite rows without crashing startup or leaking sensitive data.
+      return null;
+    }
+  }
+
   @override
   Future<List<Medicine>> getMedicines({bool includeDeleted = false}) async {
     final rows = await _db.query(
@@ -23,7 +47,7 @@ class SqliteMedicineRepository implements MedicineRepository {
       where: includeDeleted ? null : 'deleted_at_ms IS NULL',
       orderBy: 'sort_order ASC, created_at_ms ASC',
     );
-    return rows.map(_medicineFromRow).toList();
+    return _safeMapRows(rows, _medicineFromRow);
   }
 
   @override
@@ -35,16 +59,26 @@ class SqliteMedicineRepository implements MedicineRepository {
       limit: 1,
     );
     if (rows.isEmpty) return null;
-    return _medicineFromRow(rows.first);
+    return _safeMapOne(rows.first, _medicineFromRow);
   }
 
   @override
   Future<void> upsertMedicine(Medicine medicine) async {
-    await _db.insert(
-      'medicines',
-      _medicineToRow(medicine),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    // CRITICAL: NEVER use ConflictAlgorithm.replace (`INSERT OR REPLACE`) on `medicines`!
+    // SQLite executes DELETE + INSERT on conflict, which triggers `ON DELETE CASCADE`
+    // and permanently wipes ALL `dose_logs` and `day_overrides` for that medicine.
+    final row = _medicineToRow(medicine);
+    await _db.transaction((txn) async {
+      final updated = await txn.update(
+        'medicines',
+        row,
+        where: 'id = ?',
+        whereArgs: <Object?>[medicine.id],
+      );
+      if (updated == 0) {
+        await txn.insert('medicines', row);
+      }
+    });
   }
 
   @override
@@ -93,7 +127,7 @@ class SqliteMedicineRepository implements MedicineRepository {
       whereArgs: <Object?>[start.iso, end.iso],
       orderBy: 'override_date ASC, created_at_ms ASC',
     );
-    return rows.map(_overrideFromRow).toList();
+    return _safeMapRows(rows, _overrideFromRow);
   }
 
   @override
@@ -102,7 +136,7 @@ class SqliteMedicineRepository implements MedicineRepository {
       'day_overrides',
       orderBy: 'override_date ASC, created_at_ms ASC',
     );
-    return rows.map(_overrideFromRow).toList();
+    return _safeMapRows(rows, _overrideFromRow);
   }
 
   @override
@@ -135,14 +169,14 @@ class SqliteMedicineRepository implements MedicineRepository {
       final pairId = rows.first['paired_override_id'] as String?;
       await txn.delete(
         'day_overrides',
-        where: 'id = ?',
-        whereArgs: <Object?>[overrideId],
+        where: 'id = ? OR paired_override_id = ?',
+        whereArgs: <Object?>[overrideId, overrideId],
       );
       if (pairId != null && pairId.isNotEmpty) {
         await txn.delete(
           'day_overrides',
-          where: 'id = ?',
-          whereArgs: <Object?>[pairId],
+          where: 'id = ? OR paired_override_id = ?',
+          whereArgs: <Object?>[pairId, pairId],
         );
       }
     });
@@ -156,7 +190,7 @@ class SqliteMedicineRepository implements MedicineRepository {
       whereArgs: <Object?>[start.iso, end.iso],
       orderBy: 'scheduled_date ASC, scheduled_time ASC',
     );
-    return rows.map(_logFromRow).toList();
+    return _safeMapRows(rows, _logFromRow);
   }
 
   @override
@@ -165,7 +199,7 @@ class SqliteMedicineRepository implements MedicineRepository {
       'dose_logs',
       orderBy: 'scheduled_date ASC, scheduled_time ASC',
     );
-    return rows.map(_logFromRow).toList();
+    return _safeMapRows(rows, _logFromRow);
   }
 
   @override
@@ -181,7 +215,7 @@ class SqliteMedicineRepository implements MedicineRepository {
       limit: 1,
     );
     if (rows.isEmpty) return null;
-    return _logFromRow(rows.first);
+    return _safeMapOne(rows.first, _logFromRow);
   }
 
   @override
@@ -194,6 +228,23 @@ class SqliteMedicineRepository implements MedicineRepository {
     if (logs.isEmpty) return;
     await _db.transaction((txn) async {
       for (final log in logs) {
+        // Guard against replayed client_action_id conflicts after processed_native_actions pruning.
+        if (log.clientActionId != null && log.clientActionId!.isNotEmpty) {
+          final dupAction = await txn.query(
+            'dose_logs',
+            columns: <String>['id', 'medicine_id', 'scheduled_date', 'scheduled_time'],
+            where: 'client_action_id = ?',
+            whereArgs: <Object?>[log.clientActionId],
+            limit: 1,
+          );
+          if (dupAction.isNotEmpty) {
+            final row = dupAction.first;
+            final sameInstance = row['medicine_id'] == log.medicineId &&
+                row['scheduled_date'] == log.scheduledDate.iso &&
+                row['scheduled_time'] == log.scheduledTime.iso;
+            if (!sameInstance) continue;
+          }
+        }
         await txn.rawInsert(
           '''
 INSERT INTO dose_logs (
@@ -209,7 +260,12 @@ ON CONFLICT(medicine_id, scheduled_date, scheduled_time) DO UPDATE SET
   client_action_id = excluded.client_action_id,
   revision = excluded.revision,
   note = excluded.note
-WHERE excluded.action_at_ms >= dose_logs.action_at_ms
+WHERE excluded.action_at_ms > dose_logs.action_at_ms
+   OR (
+     excluded.action_at_ms = dose_logs.action_at_ms
+     AND excluded.revision >= dose_logs.revision
+     AND NOT (dose_logs.status = 'taken' AND excluded.status = 'snoozed')
+   )
 ''',
           <Object?>[
             log.id,
@@ -227,6 +283,194 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
           ],
         );
       }
+    });
+  }
+
+  @override
+  Future<DoseLog?> recordDoseWithStock({
+    required DoseLog log,
+    required double resolvedUnits,
+    required bool adjustStock,
+    required int nowMs,
+  }) async {
+    return _db.transaction((txn) async {
+      final prevRows = await txn.query(
+        'dose_logs',
+        where: 'medicine_id = ? AND scheduled_date = ? AND scheduled_time = ?',
+        whereArgs: <Object?>[log.medicineId, log.scheduledDate.iso, log.scheduledTime.iso],
+        limit: 1,
+      );
+      final prev = prevRows.isEmpty ? null : _safeMapOne(prevRows.first, _logFromRow);
+      final monotonicTs = prev != null && log.actionAtMs <= prev.actionAtMs
+          ? prev.actionAtMs + 1
+          : log.actionAtMs;
+      final nextRevision = (prev?.revision ?? 0) + 1;
+
+      await txn.rawInsert(
+        '''
+INSERT INTO dose_logs (
+  id, medicine_id, scheduled_date, scheduled_time, status,
+  action_at_ms, snooze_until_ms, units_taken, source, client_action_id, revision, note
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT(medicine_id, scheduled_date, scheduled_time) DO UPDATE SET
+  status = excluded.status,
+  action_at_ms = excluded.action_at_ms,
+  snooze_until_ms = excluded.snooze_until_ms,
+  units_taken = excluded.units_taken,
+  source = excluded.source,
+  client_action_id = excluded.client_action_id,
+  revision = excluded.revision,
+  note = excluded.note
+''',
+        <Object?>[
+          prev?.id ?? log.id,
+          log.medicineId,
+          log.scheduledDate.iso,
+          log.scheduledTime.iso,
+          log.status.name,
+          monotonicTs,
+          log.snoozeUntilMs,
+          log.unitsTaken,
+          log.source.name,
+          log.clientActionId,
+          nextRevision,
+          log.note,
+        ],
+      );
+
+      if (adjustStock) {
+        final medRows = await txn.query(
+          'medicines',
+          columns: <String>['stock_on_hand'],
+          where: 'id = ?',
+          whereArgs: <Object?>[log.medicineId],
+          limit: 1,
+        );
+        if (medRows.isNotEmpty) {
+          final currentStock = (medRows.first['stock_on_hand'] as num?)?.toDouble();
+          if (currentStock != null) {
+            final wasTaken = prev?.status == DoseLogStatus.taken;
+            final isTaken = log.status == DoseLogStatus.taken;
+            var delta = 0.0;
+            if (!wasTaken && isTaken) {
+              delta = -resolvedUnits;
+            } else if (wasTaken && !isTaken) {
+              delta = prev?.unitsTaken ?? resolvedUnits;
+            }
+            if (delta != 0.0) {
+              final next = ((currentStock + delta) * 1000).round() / 1000.0;
+              await txn.update(
+                'medicines',
+                <String, Object?>{
+                  'stock_on_hand': next < 0 ? 0.0 : next,
+                  'updated_at_ms': nowMs,
+                },
+                where: 'id = ?',
+                whereArgs: <Object?>[log.medicineId],
+              );
+            }
+          }
+        }
+      }
+      return prev;
+    });
+  }
+
+  @override
+  Future<int> migrateSlotTimeHistory({
+    required String medicineId,
+    required Map<String, String> oldToNewTimeIso,
+    DateKey? startDate,
+    DateKey? endDate,
+  }) async {
+    if (oldToNewTimeIso.isEmpty) return 0;
+    return _db.transaction((txn) async {
+      var moved = 0;
+      for (final entry in oldToNewTimeIso.entries) {
+        final oldTime = entry.key;
+        final newTime = entry.value;
+        if (oldTime == newTime) continue;
+
+        final logWhere = StringBuffer('medicine_id = ? AND scheduled_time = ?');
+        final logArgs = <Object?>[medicineId, oldTime];
+        if (startDate != null) {
+          logWhere.write(' AND scheduled_date >= ?');
+          logArgs.add(startDate.iso);
+        }
+        if (endDate != null) {
+          logWhere.write(' AND scheduled_date <= ?');
+          logArgs.add(endDate.iso);
+        }
+
+        final oldLogs = await txn.query(
+          'dose_logs',
+          where: logWhere.toString(),
+          whereArgs: logArgs,
+        );
+        for (final row in oldLogs) {
+          final dateIso = row['scheduled_date'] as String?;
+          if (dateIso == null || dateIso.isEmpty) continue;
+          final existing = await txn.query(
+            'dose_logs',
+            columns: <String>['id', 'action_at_ms'],
+            where: 'medicine_id = ? AND scheduled_date = ? AND scheduled_time = ?',
+            whereArgs: <Object?>[medicineId, dateIso, newTime],
+            limit: 1,
+          );
+          if (existing.isEmpty) {
+            await txn.update(
+              'dose_logs',
+              <String, Object?>{'scheduled_time': newTime},
+              where: 'id = ?',
+              whereArgs: <Object?>[row['id']],
+            );
+            moved++;
+          } else {
+            final existingTs = (existing.first['action_at_ms'] as num?)?.toInt() ?? 0;
+            final oldTs = (row['action_at_ms'] as num?)?.toInt() ?? 0;
+            if (oldTs > existingTs) {
+              await txn.delete(
+                'dose_logs',
+                where: 'id = ?',
+                whereArgs: <Object?>[existing.first['id']],
+              );
+              await txn.update(
+                'dose_logs',
+                <String, Object?>{'scheduled_time': newTime},
+                where: 'id = ?',
+                whereArgs: <Object?>[row['id']],
+              );
+              moved++;
+            } else {
+              await txn.delete(
+                'dose_logs',
+                where: 'id = ?',
+                whereArgs: <Object?>[row['id']],
+              );
+            }
+          }
+        }
+
+        final ovWhere = StringBuffer('medicine_id = ? AND time_key = ?');
+        final ovArgs = <Object?>[medicineId, oldTime];
+        if (startDate != null) {
+          ovWhere.write(' AND override_date >= ?');
+          ovArgs.add(startDate.iso);
+        }
+        if (endDate != null) {
+          ovWhere.write(' AND override_date <= ?');
+          ovArgs.add(endDate.iso);
+        }
+
+        // Preserve moved/skipped/extra day_overrides across in-place time edits too.
+        moved += await txn.update(
+          'day_overrides',
+          <String, Object?>{'time_key': newTime},
+          where: ovWhere.toString(),
+          whereArgs: ovArgs,
+        );
+      }
+      return moved;
     });
   }
 
@@ -462,7 +706,8 @@ WHERE excluded.action_at_ms >= dose_logs.action_at_ms
         final raw = jsonDecode(monthlyJson);
         if (raw is List) {
           final parsed = raw
-              .map((e) => (e as num).toInt())
+              .whereType<num>()
+              .map((e) => e.toInt())
               .where((d) => d >= 1 && d <= 31)
               .toSet()
               .toList()

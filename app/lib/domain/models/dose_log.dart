@@ -1,3 +1,4 @@
+import '../../core/security/input_validator.dart';
 import '../../core/time/date_key.dart';
 import '../../core/time/time_of_day_key.dart';
 
@@ -105,18 +106,47 @@ class DoseLog {
         'note': note,
       };
 
-  factory DoseLog.fromJson(Map<String, Object?> json) => DoseLog(
-        id: json['id'].toString(),
-        medicineId: json['medicineId'].toString(),
-        scheduledDate: DateKey.parse(json['scheduledDate'].toString()),
-        scheduledTime: TimeOfDayKey.parse(json['scheduledTime'].toString()),
-        status: DoseLogStatus.fromStorage(json['status']?.toString()),
-        actionAtMs: (json['actionAtMs'] as num?)?.toInt() ?? 0,
-        snoozeUntilMs: (json['snoozeUntilMs'] as num?)?.toInt(),
-        unitsTaken: (json['unitsTaken'] as num?)?.toDouble(),
-        source: DoseActionSource.fromStorage(json['source']?.toString()),
-        clientActionId: json['clientActionId'] as String?,
-        revision: (json['revision'] as num?)?.toInt() ?? 1,
-        note: json['note']?.toString() ?? '',
-      );
+  factory DoseLog.fromJson(Map<String, Object?> json) {
+    final rawId = json['id'];
+    final rawMedId = json['medicineId'];
+    final rawDate = json['scheduledDate'];
+    final rawTime = json['scheduledTime'];
+    if (rawId is! String || rawId.trim().isEmpty) {
+      throw const FormatException('Invalid dose log id.');
+    }
+    if (rawMedId is! String || rawMedId.trim().isEmpty) {
+      throw const FormatException('Invalid dose log medicineId.');
+    }
+    if (rawDate is! String || rawDate.trim().isEmpty) {
+      throw const FormatException('Invalid dose log scheduledDate.');
+    }
+    if (rawTime is! String || rawTime.trim().isEmpty) {
+      throw const FormatException('Invalid dose log scheduledTime.');
+    }
+    final rawUnits = json['unitsTaken'];
+    final parsedUnits = rawUnits is num ? rawUnits.toDouble() : null;
+    final rawClientId = json['clientActionId'];
+    return DoseLog(
+      id: InputValidator.sanitizeText(rawId, maxLength: 64),
+      medicineId: InputValidator.sanitizeText(rawMedId, maxLength: 64),
+      scheduledDate: DateKey.parse(rawDate),
+      scheduledTime: TimeOfDayKey.parse(rawTime),
+      status: DoseLogStatus.fromStorage(json['status']?.toString()),
+      actionAtMs: (json['actionAtMs'] as num?)?.toInt() ?? 0,
+      snoozeUntilMs: (json['snoozeUntilMs'] as num?)?.toInt(),
+      unitsTaken: (parsedUnits != null && parsedUnits.isFinite && parsedUnits > 0)
+          ? parsedUnits
+          : null,
+      source: DoseActionSource.fromStorage(json['source']?.toString()),
+      clientActionId: (rawClientId is String && rawClientId.trim().isNotEmpty)
+          ? InputValidator.sanitizeText(rawClientId, maxLength: 64)
+          : null,
+      revision: ((json['revision'] as num?)?.toInt() ?? 1).clamp(1, 1000000),
+      note: InputValidator.sanitizeText(
+        json['note']?.toString() ?? '',
+        maxLength: InputValidator.maxNotesLength,
+        allowNewlines: true,
+      ),
+    );
+  }
 }

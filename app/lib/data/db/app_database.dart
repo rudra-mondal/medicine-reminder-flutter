@@ -24,16 +24,18 @@ abstract final class AppDatabase {
         // so disabling FKs here is mandatory to prevent `DROP TABLE medicines` from
         // cascade-deleting `dose_logs` and `day_overrides` during v2->v3 table rebuild.
         var userVersion = 0;
+        var versionKnown = false;
         try {
           final rows = await db.rawQuery('PRAGMA user_version;');
           if (rows.isNotEmpty) {
             userVersion = (rows.first.values.first as int?) ?? 0;
+            versionKnown = true;
           }
         } on Object {
-          userVersion = 0;
+          rethrow; // Never assume userVersion=0 and risk enabling FKs during a v2->v3 rebuild!
         }
         final needsRebuild =
-            userVersion >= 1 && userVersion < DbSchema.currentVersion;
+            versionKnown && userVersion >= 1 && userVersion < DbSchema.currentVersion;
         await db.execute(
           needsRebuild ? 'PRAGMA foreign_keys = OFF;' : 'PRAGMA foreign_keys = ON;',
         );

@@ -3,6 +3,7 @@ package com.mondallabs.medicinereminder
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
@@ -12,6 +13,8 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.MediaStore
 import android.provider.Settings
@@ -23,152 +26,233 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.mondallabs.medicinereminder/native"
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingPermResult: MethodChannel.Result? = null
+    private var pendingInitialTab: String? = null
+    private var methodChannel: MethodChannel? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val tab = intent.getStringExtra("open_tab")
+        if (!tab.isNullOrBlank()) {
+            pendingInitialTab = tab
+            methodChannel?.invokeMethod("openTab", tab)
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1001) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingPermResult?.success(granted)
+            pendingPermResult = null
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         AlarmScheduler.ensureChannels(this)
+        intent?.getStringExtra("open_tab")?.takeIf { it.isNotBlank() }?.let {
+            pendingInitialTab = it
+        }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "getAppVersion" -> {
-                        val info = readPackageVersion()
-                        result.success(info)
-                    }
-                    "syncAlarms" -> {
-                        val json = call.argument<String>("alarmsJson") ?: "[]"
-                        val midnightMs = call.argument<Long>("midnightAtMs")
-                            ?: AlarmScheduler.computeNextMidnightMs()
-                        AlarmScheduler.syncPlan(this, json, midnightMs)
-                        result.success(true)
-                    }
-                    "cancelDoseAlarms" -> {
-                        val medId = call.argument<String>("medicineId") ?: ""
-                        val dateIso = call.argument<String>("dateIso") ?: ""
-                        val timeIso = call.argument<String>("timeIso") ?: ""
-                        val ids = call.argument<List<Int>>("ids") ?: emptyList()
-                        AlarmScheduler.cancelDoseRelatedAlarmsAndNotifications(
-                            this, medId, dateIso, timeIso,
-                        )
-                        AlarmScheduler.cancelIds(this, ids)
-                        result.success(true)
-                    }
-                    "refreshWidgets" -> {
-                        val snapJson = call.argument<String>("snapshotJson")
-                        if (!snapJson.isNullOrBlank()) {
-                            SnapshotStore.writeSnapshotRaw(this, snapJson)
-                        }
-                        WidgetRenderer.refreshAll(this)
-                        result.success(true)
-                    }
-                    "getPendingNativeActions" -> {
-                        result.success(SnapshotStore.readPendingActionsRaw(this))
-                    }
-                    "ackPendingNativeActions" -> {
-                        val ids = call.argument<List<String>>("actionIds") ?: emptyList()
-                        SnapshotStore.ackPendingActions(this, ids.toSet())
-                        result.success(true)
-                    }
-                    "saveDocumentFile" -> {
-                        val subfolder = call.argument<String>("subfolder") ?: "MedicineReminder"
-                        val filename = call.argument<String>("filename") ?: "export.txt"
-                        val content = call.argument<String>("content") ?: ""
-                        val mimeType = call.argument<String>("mimeType") ?: "text/plain"
-                        val savedName = saveBytesToDocuments(
-                            subfolder,
-                            filename,
-                            content.toByteArray(Charsets.UTF_8),
-                            mimeType,
-                        )
-                        if (savedName != null) {
-                            result.success(savedName)
-                        } else {
-                            result.error("IO_ERROR", "Could not save file to Documents/$subfolder", null)
-                        }
-                    }
-                    "saveDocumentBytes" -> {
-                        val subfolder = call.argument<String>("subfolder") ?: "MedicineReminder/backups"
-                        val filename = call.argument<String>("filename") ?: "backup_latest.medr"
-                        val bytes = call.argument<ByteArray>("bytes") ?: ByteArray(0)
-                        val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
-                        val savedName = saveBytesToDocuments(subfolder, filename, bytes, mimeType)
-                        if (savedName != null) {
-                            result.success(savedName)
-                        } else {
-                            result.error("IO_ERROR", "Could not save archive to Documents/$subfolder", null)
-                        }
-                    }
-                    "sendTestNotification" -> {
-                        sendTestNotification()
-                        result.success(true)
-                    }
-                    "requestNotificationPermission" -> {
-                        if (Build.VERSION.SDK_INT >= 33 &&
-                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
-                            PackageManager.PERMISSION_GRANTED
-                        ) {
-                            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
-                        }
-                        result.success(true)
-                    }
-                    "previewFullScreenAlarm" -> {
-                        val snap = SnapshotStore.readSnapshot(this)
-                        val isBn = snap?.optString("localeCode", "en") == "bn"
-                        startActivity(
-                            Intent(this, AlarmAlertActivity::class.java).apply {
-                                putExtra("is_preview", true)
-                                putExtra(
-                                    AlarmScheduler.EXTRA_MED_NAME,
-                                    if (isBn) "সকালের ভিটামিন" else "Morning Vitamin",
-                                )
-                                putExtra(
-                                    AlarmScheduler.EXTRA_DOSAGE,
-                                    if (isBn) "1টা ট্যাবলেট" else "1 tablet",
-                                )
-                                putExtra(
-                                    AlarmScheduler.EXTRA_MEAL,
-                                    if (isBn) "সকালের নাস্তার পরে" else "After breakfast",
-                                )
-                                putExtra(AlarmScheduler.EXTRA_SNOOZE_MIN, 15)
-                            },
-                        )
-                        result.success(true)
-                    }
-                    "checkSystemHealth" -> {
-                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                        val fsAllowed = if (Build.VERSION.SDK_INT >= 34) {
-                            nm.canUseFullScreenIntent()
-                        } else {
-                            true
-                        }
-                        result.success(
-                            mapOf(
-                                "notificationsEnabled" to nm.areNotificationsEnabled(),
-                                "exactAlarmAllowed" to AlarmScheduler.canScheduleExact(this),
-                                "batteryUnrestricted" to pm.isIgnoringBatteryOptimizations(packageName),
-                                "fullScreenIntentAllowed" to fsAllowed,
-                                "manufacturer" to Build.MANUFACTURER,
-                                "model" to Build.MODEL,
-                                "sdkInt" to Build.VERSION.SDK_INT,
-                            ),
-                        )
-                    }
-                    "openSystemSetting" -> {
-                        val target = call.argument<String>("target") ?: "app"
-                        val opened = openTargetSetting(target)
-                        result.success(opened)
-                    }
-                    else -> result.notImplemented()
+        val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        methodChannel = ch
+        ch.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getAppVersion" -> result.success(readPackageVersion())
+                "consumeInitialTab" -> {
+                    val tab = pendingInitialTab
+                    pendingInitialTab = null
+                    result.success(tab)
                 }
+                "syncAlarms" -> {
+                    val json = call.argument<String>("alarmsJson") ?: "[]"
+                    val midnightMs = call.argument<Long>("midnightAtMs")
+                        ?: AlarmScheduler.computeNextMidnightMs()
+                    val appCtx = applicationContext
+                    ioExecutor.execute {
+                        AlarmScheduler.syncPlan(appCtx, json, midnightMs)
+                        mainHandler.post { result.success(true) }
+                    }
+                }
+                "cancelDoseAlarms" -> {
+                    val medId = call.argument<String>("medicineId") ?: ""
+                    val dateIso = call.argument<String>("dateIso") ?: ""
+                    val timeIso = call.argument<String>("timeIso") ?: ""
+                    val ids = call.argument<List<Int>>("ids") ?: emptyList()
+                    val appCtx = applicationContext
+                    ioExecutor.execute {
+                        AlarmScheduler.cancelDoseRelatedAlarmsAndNotifications(
+                            appCtx, medId, dateIso, timeIso,
+                        )
+                        AlarmScheduler.cancelIds(appCtx, ids)
+                        mainHandler.post { result.success(true) }
+                    }
+                }
+                "cancelMedicineAlarms" -> {
+                    val medId = call.argument<String>("medicineId") ?: ""
+                    val appCtx = applicationContext
+                    ioExecutor.execute {
+                        if (medId.isNotEmpty()) AlarmScheduler.cancelMedicineAlarms(appCtx, medId)
+                        mainHandler.post { result.success(true) }
+                    }
+                }
+                "refreshWidgets" -> {
+                    val snapJson = call.argument<String>("snapshotJson")
+                    val appCtx = applicationContext
+                    ioExecutor.execute {
+                        if (!snapJson.isNullOrBlank()) {
+                            SnapshotStore.writeSnapshotRaw(appCtx, snapJson)
+                            AlarmScheduler.ensureChannels(appCtx)
+                        }
+                        WidgetRenderer.refreshAll(appCtx)
+                        mainHandler.post { result.success(true) }
+                    }
+                }
+                "getPendingNativeActions" -> {
+                    val appCtx = applicationContext
+                    ioExecutor.execute {
+                        val raw = SnapshotStore.readPendingActionsRaw(appCtx)
+                        mainHandler.post { result.success(raw) }
+                    }
+                }
+                "ackPendingNativeActions" -> {
+                    val ids = call.argument<List<String>>("actionIds") ?: emptyList()
+                    val appCtx = applicationContext
+                    ioExecutor.execute {
+                        SnapshotStore.ackPendingActions(appCtx, ids.toSet())
+                        mainHandler.post { result.success(true) }
+                    }
+                }
+                "clearPendingNativeActions" -> {
+                    val appCtx = applicationContext
+                    ioExecutor.execute {
+                        SnapshotStore.clearPendingActions(appCtx)
+                        mainHandler.post { result.success(true) }
+                    }
+                }
+                "saveDocumentFile" -> {
+                    val subfolder = call.argument<String>("subfolder") ?: "MedicineReminder"
+                    val filename = call.argument<String>("filename") ?: "export.txt"
+                    val content = call.argument<String>("content") ?: ""
+                    val mimeType = call.argument<String>("mimeType") ?: "text/plain"
+                    val bytes = content.toByteArray(Charsets.UTF_8)
+                    ioExecutor.execute {
+                        val savedName = saveBytesToDocuments(subfolder, filename, bytes, mimeType)
+                        mainHandler.post {
+                            if (savedName != null) {
+                                result.success(savedName)
+                            } else {
+                                result.error("IO_ERROR", "Could not save file to Documents/$subfolder", null)
+                            }
+                        }
+                    }
+                }
+                "saveDocumentBytes" -> {
+                    val subfolder = call.argument<String>("subfolder") ?: "MedicineReminder/backups"
+                    val filename = call.argument<String>("filename") ?: "backup_latest.medr"
+                    val bytes = call.argument<ByteArray>("bytes") ?: ByteArray(0)
+                    val mimeType = call.argument<String>("mimeType") ?: "application/octet-stream"
+                    ioExecutor.execute {
+                        val savedName = saveBytesToDocuments(subfolder, filename, bytes, mimeType)
+                        mainHandler.post {
+                            if (savedName != null) {
+                                result.success(savedName)
+                            } else {
+                                result.error("IO_ERROR", "Could not save archive to Documents/$subfolder", null)
+                            }
+                        }
+                    }
+                }
+                "sendTestNotification" -> {
+                    val ok = sendTestNotification()
+                    result.success(ok)
+                }
+                "requestNotificationPermission" -> {
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) {
+                        pendingPermResult?.success(false)
+                        pendingPermResult = result
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+                    } else {
+                        result.success(true)
+                    }
+                }
+                "previewFullScreenAlarm" -> {
+                    val defaultSnooze = (call.argument<Int>("snoozeMinutes") ?: 15).coerceIn(5, 120)
+                    val snap = SnapshotStore.readSnapshot(this)
+                    val isBn = snap?.optString("localeCode", "en") == "bn"
+                    startActivity(
+                        Intent(this, AlarmAlertActivity::class.java).apply {
+                            putExtra("is_preview", true)
+                            putExtra(
+                                AlarmScheduler.EXTRA_MED_NAME,
+                                if (isBn) "সকালের ভিটামিন" else "Morning Vitamin",
+                            )
+                            putExtra(
+                                AlarmScheduler.EXTRA_DOSAGE,
+                                if (isBn) "1টা ট্যাবলেট" else "1 tablet",
+                            )
+                            putExtra(
+                                AlarmScheduler.EXTRA_MEAL,
+                                if (isBn) "সকালের নাস্তার পরে" else "After breakfast",
+                            )
+                            putExtra(AlarmScheduler.EXTRA_SNOOZE_MIN, defaultSnooze)
+                        },
+                    )
+                    result.success(true)
+                }
+                "checkSystemHealth" -> {
+                    val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                    val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                    val fsAllowed = if (Build.VERSION.SDK_INT >= 34) {
+                        nm.canUseFullScreenIntent()
+                    } else {
+                        true
+                    }
+                    result.success(
+                        mapOf(
+                            "notificationsEnabled" to nm.areNotificationsEnabled(),
+                            "exactAlarmAllowed" to AlarmScheduler.canScheduleExact(this),
+                            "batteryUnrestricted" to pm.isIgnoringBatteryOptimizations(packageName),
+                            "fullScreenIntentAllowed" to fsAllowed,
+                            "manufacturer" to Build.MANUFACTURER,
+                            "model" to Build.MODEL,
+                            "sdkInt" to Build.VERSION.SDK_INT,
+                        ),
+                    )
+                }
+                "openSystemSetting" -> {
+                    val target = call.argument<String>("target") ?: "app"
+                    result.success(openTargetSetting(target))
+                }
+                else -> result.notImplemented()
             }
+        }
     }
 
-    private fun sendTestNotification() {
+    override fun onDestroy() {
+        pendingPermResult = null
+        ioExecutor.shutdown()
+        super.onDestroy()
+    }
+
+    private fun sendTestNotification(): Boolean {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!nm.areNotificationsEnabled()) return false
         val snap = SnapshotStore.readSnapshot(this)
         val isBn = snap?.optString("localeCode", "en") == "bn"
         val title = if (isBn) "Medicine Reminder কাজ করছে!" else "Medicine Reminder is working!"
@@ -177,6 +261,14 @@ class MainActivity : FlutterActivity() {
         } else {
             "Notifications are set up properly on this phone."
         }
+        val openPi = PendingIntent.getActivity(
+            this,
+            102,
+            Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, AlarmScheduler.CHANNEL_STANDARD)
         } else {
@@ -187,6 +279,7 @@ class MainActivity : FlutterActivity() {
             .setSmallIcon(R.drawable.ic_stat_pill)
             .setContentTitle(title)
             .setContentText(body)
+            .setContentIntent(openPi)
             .setAutoCancel(true)
             .setColor(0xFF0F213B.toInt())
         try {
@@ -196,11 +289,13 @@ class MainActivity : FlutterActivity() {
         } catch (_: Throwable) {
         }
         nm.notify(102, notifBuilder.build())
+        return true
     }
 
     /**
-     * Scoped MediaStore write to `Documents/MedicineReminder/...` requiring zero broad storage permission.
-     * Survives app uninstall & reinstall on Android 12!
+     * Scoped MediaStore write to `Documents/MedicineReminder/...` requiring zero broad storage
+     * permission on API 29+. Writes new entry BEFORE removing previous entry so a disk-full
+     * failure never destroys the prior good backup.
      */
     private fun saveBytesToDocuments(
         subfolder: String,
@@ -209,14 +304,15 @@ class MainActivity : FlutterActivity() {
         mimeType: String,
     ): String? {
         val safeName = filename
-            .replace(Regex("\\.\\.+"), ".")
             .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+            .replace(Regex("\\.\\.+"), ".")
             .trimStart('.')
             .ifBlank { "export.medr" }
         val safeSub = subfolder
-            .replace("..", "")
             .replace(Regex("[^a-zA-Z0-9/_-]"), "")
-            .trim('/')
+            .split("/")
+            .filter { it.isNotBlank() && it != "." && it != ".." }
+            .joinToString("/")
             .ifBlank { "MedicineReminder" }
         val relativePath = "${Environment.DIRECTORY_DOCUMENTS}/$safeSub/"
 
@@ -225,12 +321,24 @@ class MainActivity : FlutterActivity() {
                 val resolver = contentResolver
                 val collection = MediaStore.Files.getContentUri("external")
 
+                // Remember any prior URI to delete ONLY AFTER the new file commits cleanly.
+                val priorUris = mutableListOf<Uri>()
                 val selection = "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?"
                 val args = arrayOf(safeName, relativePath)
                 try {
-                    resolver.delete(collection, selection, args)
-                } catch (_: SecurityException) {
-                    // File owned by a previous uninstall UID -> MediaStore safely assigns a unique name.
+                    resolver.query(
+                        collection,
+                        arrayOf(MediaStore.MediaColumns._ID),
+                        selection,
+                        args,
+                        null,
+                    )?.use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val id = cursor.getLong(0)
+                            priorUris.add(Uri.withAppendedPath(collection, id.toString()))
+                        }
+                    }
+                } catch (_: Throwable) {
                 }
 
                 val values = ContentValues().apply {
@@ -250,9 +358,17 @@ class MainActivity : FlutterActivity() {
                     values.clear()
                     values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                     resolver.update(uri, values, null, null)
+                    // Delete old duplicate(s) only after the new archive is safely committed.
+                    for (oldUri in priorUris) {
+                        if (oldUri != uri) {
+                            try {
+                                resolver.delete(oldUri, null, null)
+                            } catch (_: SecurityException) {
+                            }
+                        }
+                    }
                     "$relativePath$safeName"
                 } catch (_: Throwable) {
-                    // Clean up dangling IS_PENDING record so 0-byte ghost files never remain.
                     try {
                         resolver.delete(uri, null, null)
                     } catch (_: Throwable) {
@@ -266,7 +382,12 @@ class MainActivity : FlutterActivity() {
                 )
                 if (!dir.exists()) dir.mkdirs()
                 val out = File(dir, safeName)
-                out.writeBytes(bytes)
+                val tmp = File(dir, "$safeName.tmp")
+                tmp.writeBytes(bytes)
+                if (!tmp.renameTo(out)) {
+                    tmp.copyTo(out, overwrite = true)
+                    tmp.delete()
+                }
                 out.absolutePath
             }
         } catch (_: Throwable) {
@@ -280,7 +401,7 @@ class MainActivity : FlutterActivity() {
             val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 packageManager.getPackageInfo(
                     packageName,
-                    android.content.pm.PackageManager.PackageInfoFlags.of(0),
+                    PackageManager.PackageInfoFlags.of(0),
                 )
             } else {
                 packageManager.getPackageInfo(packageName, 0)
@@ -346,6 +467,12 @@ class MainActivity : FlutterActivity() {
                 mfr.contains("oppo") || mfr.contains("realme") || mfr.contains("oneplus") -> listOf(
                     Intent().setComponent(
                         ComponentName(
+                            "com.oplus.safecenter",
+                            "com.oplus.safecenter.startupapp.StartupAppListActivity",
+                        ),
+                    ),
+                    Intent().setComponent(
+                        ComponentName(
                             "com.coloros.safecenter",
                             "com.coloros.safecenter.startupapp.StartupAppListActivity",
                         ),
@@ -378,7 +505,6 @@ class MainActivity : FlutterActivity() {
                     appDetailsIntent(),
                 )
                 else -> listOf(
-                    // Tecno / Infinix / Itel (Transsion Phone Master)
                     Intent().setComponent(
                         ComponentName(
                             "com.transsion.phonemaster",
@@ -439,7 +565,6 @@ class MainActivity : FlutterActivity() {
                 startActivity(candidate)
                 return true
             } catch (_: Throwable) {
-                // Try next fallback cleanly.
             }
         }
         return false

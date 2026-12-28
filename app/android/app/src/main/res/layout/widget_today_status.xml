@@ -5,10 +5,10 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg_teal"
     android:orientation="vertical"
-    android:paddingLeft="14dp"
-    android:paddingTop="13dp"
-    android:paddingRight="14dp"
-    android:paddingBottom="13dp">
+    android:paddingLeft="12dp"
+    android:paddingTop="10dp"
+    android:paddingRight="12dp"
+    android:paddingBottom="10dp">
 
     <TextView
         android:id="@+id/ts_date"
@@ -35,9 +35,9 @@
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="8dp"
-        android:background="#FFD2DDE9"
+        android:layout_marginTop="5dp"
+        android:layout_marginBottom="5dp"
+        android:background="#3394A3B8"
         android:contentDescription="@null" />
 
     <TextView
@@ -82,8 +82,8 @@
     <LinearLayout
         android:id="@+id/ts_btn_taken"
         android:layout_width="match_parent"
-        android:layout_height="38dp"
-        android:layout_marginTop="8dp"
+        android:layout_height="36dp"
+        android:layout_marginTop="6dp"
         android:background="@drawable/widget_btn_primary"
         android:gravity="center"
         android:orientation="horizontal"

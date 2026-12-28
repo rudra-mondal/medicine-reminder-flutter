@@ -63,39 +63,53 @@ class AdherenceRingCard extends StatelessWidget {
           const SizedBox(height: 16),
           Row(
             children: <Widget>[
-              SizedBox(
-                width: 96,
-                height: 96,
-                child: CustomPaint(
-                  painter: _RingPainter(
-                    progress: rate ?? 0,
-                    hasData: rate != null,
-                    trackColor: p.surfaceMuted,
-                    goodColor: p.emerald,
-                    midColor: p.amber,
-                    lowColor: p.red,
-                  ),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Text(
-                          pct == null ? '—' : '$pct%',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: p.ink,
+              Semantics(
+                label: '${l10n.adherenceTitle}: '
+                    '${pct == null ? l10n.noDueLabel : '$pct%'}, '
+                    '${l10n.statTaken} ${summary.takenCount}, '
+                    '${l10n.statMissed} ${summary.missedCount}',
+                child: SizedBox(
+                  width: 96 *
+                      MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.35),
+                  height: 96 *
+                      MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.35),
+                  child: CustomPaint(
+                    painter: _RingPainter(
+                      progress: rate ?? 0,
+                      hasData: rate != null,
+                      trackColor: p.surfaceMuted,
+                      goodColor: p.emerald,
+                      midColor: p.amber,
+                      lowColor: p.red,
+                    ),
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              Text(
+                                pct == null ? '—' : '$pct%',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: p.ink,
+                                ),
+                              ),
+                              Text(
+                                pct == null ? l10n.noDueLabel : l10n.statTaken,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.inkMuted,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        Text(
-                          pct == null ? l10n.noDueLabel : l10n.statTaken,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: p.inkMuted,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

@@ -3,6 +3,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../core/security/input_validator.dart';
 import '../../core/security/path_guard.dart';
 import '../../core/theme/app_colors.dart';
@@ -19,10 +21,15 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = AppColors.of(context);
+    final pColors = AppColors.of(context);
     final s = controller.settings;
     final l10n = controller.l10n;
     final v = controller.appVersion;
+    final h = controller.health;
+    final needsSetupAttention = !h.notificationsEnabled ||
+        !h.exactAlarmAllowed ||
+        !h.batteryUnrestricted ||
+        (h.sdkInt >= 34 && !h.fullScreenIntentAllowed);
     final backupLabel = s.lastBackupAtMs == null
         ? l10n.autoBackupHint
         : l10n.lastSavedLabel(DateFormatters.dateTimeFromMs(s.lastBackupAtMs!));
@@ -41,10 +48,36 @@ class SettingsScreen extends StatelessWidget {
               title: l10n.settingsReliabilityGroup,
               children: <Widget>[
                 ListTile(
-                  leading: _LeadingIcon(
-                    icon: LucideIcons.shieldCheck,
-                    color: p.emerald,
-                    bg: p.emeraldSoft,
+                  leading: Stack(
+                    clipBehavior: Clip.none,
+                    children: <Widget>[
+                      _LeadingIcon(
+                        icon: LucideIcons.shieldCheck,
+                        color: needsSetupAttention
+                            ? pColors.amber
+                            : pColors.emerald,
+                        bg: needsSetupAttention
+                            ? pColors.amberSoft
+                            : pColors.emeraldSoft,
+                      ),
+                      if (needsSetupAttention)
+                        Positioned(
+                          right: -2,
+                          top: -2,
+                          child: Container(
+                            width: 11,
+                            height: 11,
+                            decoration: BoxDecoration(
+                              color: pColors.red,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: pColors.surface,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   title: Text(l10n.phoneChecklistTitle),
                   subtitle: Text(l10n.phoneChecklistSubtitle),
@@ -54,6 +87,114 @@ class SettingsScreen extends StatelessWidget {
                       builder: (_) =>
                           PhoneSetupChecklistScreen(controller: controller),
                     ),
+                  ),
+                ),
+                const Divider(indent: 68),
+                SwitchListTile(
+                  secondary: _LeadingIcon(
+                    icon: LucideIcons.lock,
+                    color: pColors.tealDark,
+                    bg: pColors.tealSoft,
+                  ),
+                  title: Text(l10n.hideOnLockScreen),
+                  subtitle: Text(l10n.hideOnLockScreenSub),
+                  value: s.hideOnLockScreen,
+                  onChanged: (val) => controller.updateSettings(
+                    s.copyWith(hideOnLockScreen: val),
+                  ),
+                ),
+                const Divider(indent: 68),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      _StepperSettingRow(
+                        label: l10n.defaultSnoozeLabel,
+                        valueText: '${s.defaultSnoozeMinutes}m',
+                        onMinus: s.defaultSnoozeMinutes > 5
+                            ? () => controller.updateSettings(
+                                  s.copyWith(
+                                    defaultSnoozeMinutes:
+                                        (s.defaultSnoozeMinutes - 5).clamp(5, 120),
+                                  ),
+                                )
+                            : null,
+                        onPlus: s.defaultSnoozeMinutes < 60
+                            ? () => controller.updateSettings(
+                                  s.copyWith(
+                                    defaultSnoozeMinutes:
+                                        (s.defaultSnoozeMinutes + 5).clamp(5, 120),
+                                  ),
+                                )
+                            : null,
+                      ),
+                      const SizedBox(height: 8),
+                      _StepperSettingRow(
+                        label: l10n.defaultNagIntervalLabel,
+                        valueText: '${s.defaultNagIntervalMinutes}m',
+                        onMinus: s.defaultNagIntervalMinutes > 5
+                            ? () => controller.updateSettings(
+                                  s.copyWith(
+                                    defaultNagIntervalMinutes:
+                                        (s.defaultNagIntervalMinutes - 5)
+                                            .clamp(5, 120),
+                                  ),
+                                )
+                            : null,
+                        onPlus: s.defaultNagIntervalMinutes < 60
+                            ? () => controller.updateSettings(
+                                  s.copyWith(
+                                    defaultNagIntervalMinutes:
+                                        (s.defaultNagIntervalMinutes + 5)
+                                            .clamp(5, 120),
+                                  ),
+                                )
+                            : null,
+                      ),
+                      const SizedBox(height: 8),
+                      _StepperSettingRow(
+                        label: l10n.defaultNagRepeatsLabel,
+                        valueText: '${s.defaultNagMaxRepeats}x',
+                        onMinus: s.defaultNagMaxRepeats > 0
+                            ? () => controller.updateSettings(
+                                  s.copyWith(
+                                    defaultNagMaxRepeats:
+                                        (s.defaultNagMaxRepeats - 1).clamp(0, 12),
+                                  ),
+                                )
+                            : null,
+                        onPlus: s.defaultNagMaxRepeats < 12
+                            ? () => controller.updateSettings(
+                                  s.copyWith(
+                                    defaultNagMaxRepeats:
+                                        (s.defaultNagMaxRepeats + 1).clamp(0, 12),
+                                  ),
+                                )
+                            : null,
+                      ),
+                      const SizedBox(height: 8),
+                      _StepperSettingRow(
+                        label: l10n.overdueGraceLabel,
+                        valueText: '${s.overdueGraceMinutes}m',
+                        onMinus: s.overdueGraceMinutes > 15
+                            ? () => controller.updateSettings(
+                                  s.copyWith(
+                                    overdueGraceMinutes:
+                                        (s.overdueGraceMinutes - 15).clamp(15, 240),
+                                  ),
+                                )
+                            : null,
+                        onPlus: s.overdueGraceMinutes < 240
+                            ? () => controller.updateSettings(
+                                  s.copyWith(
+                                    overdueGraceMinutes:
+                                        (s.overdueGraceMinutes + 15).clamp(15, 240),
+                                  ),
+                                )
+                            : null,
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -72,8 +213,8 @@ class SettingsScreen extends StatelessWidget {
                 ListTile(
                   leading: _LeadingIcon(
                     icon: LucideIcons.hardDriveDownload,
-                    color: p.tealDark,
-                    bg: p.tealSoft,
+                    color: pColors.tealDark,
+                    bg: pColors.tealSoft,
                   ),
                   title: Text(l10n.saveBackupNow),
                   subtitle: Text(l10n.saveBackupSubtitle),
@@ -88,9 +229,7 @@ class SettingsScreen extends StatelessWidget {
                           duration: const Duration(seconds: 2),
                           content: Text(
                             saved != null
-                                ? (l10n.isBangla
-                                    ? 'অফলাইনে সেভ হয়েছে'
-                                    : 'Saved offline to $saved')
+                                ? l10n.backupSavedTo(saved)
                                 : (l10n.isBangla
                                     ? 'এখন ব্যাকআপ রাখা যায়নি'
                                     : 'Could not save backup right now.'),
@@ -102,14 +241,38 @@ class SettingsScreen extends StatelessWidget {
                 const Divider(indent: 68),
                 ListTile(
                   leading: _LeadingIcon(
+                    icon: LucideIcons.share2,
+                    color: pColors.emerald,
+                    bg: pColors.emeraldSoft,
+                  ),
+                  title: Text(l10n.shareBackup),
+                  subtitle: Text(l10n.shareBackupSub),
+                  onTap: () => _shareLatestBackup(context),
+                ),
+                const Divider(indent: 68),
+                ListTile(
+                  leading: _LeadingIcon(
                     icon: LucideIcons.hardDriveUpload,
-                    color: p.indigo,
-                    bg: p.indigoSoft,
+                    color: pColors.indigo,
+                    bg: pColors.indigoSoft,
                   ),
                   title: Text(l10n.restoreFromBackup),
                   subtitle: Text(l10n.restoreSubtitle),
                   onTap: () => _pickAndRestoreBackup(context),
                 ),
+                if (controller.hasRollbackFile) ...<Widget>[
+                  const Divider(indent: 68),
+                  ListTile(
+                    leading: _LeadingIcon(
+                      icon: LucideIcons.rotateCcw,
+                      color: pColors.amber,
+                      bg: pColors.amberSoft,
+                    ),
+                    title: Text(l10n.recoverRollback),
+                    subtitle: Text(l10n.recoverRollbackSub),
+                    onTap: () => _restoreRollback(context),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 14),
@@ -127,8 +290,8 @@ class SettingsScreen extends StatelessWidget {
                             icon: s.isDarkMode
                                 ? LucideIcons.moon
                                 : LucideIcons.sun,
-                            color: p.toggleFg,
-                            bg: p.toggleBg,
+                            color: pColors.toggleFg,
+                            bg: pColors.toggleBg,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -137,7 +300,7 @@ class SettingsScreen extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
-                                color: p.ink,
+                                color: pColors.ink,
                               ),
                             ),
                           ),
@@ -182,7 +345,7 @@ class SettingsScreen extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
-                          color: p.ink,
+                          color: pColors.ink,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -190,15 +353,21 @@ class SettingsScreen extends StatelessWidget {
                         segments: <ButtonSegment<WeekStartDay>>[
                           ButtonSegment(
                             value: WeekStartDay.saturday,
-                            label: Text(l10n.weekStartOptionLabel(WeekStartDay.saturday)),
+                            label: Text(
+                              l10n.weekStartOptionLabel(WeekStartDay.saturday),
+                            ),
                           ),
                           ButtonSegment(
                             value: WeekStartDay.sunday,
-                            label: Text(l10n.weekStartOptionLabel(WeekStartDay.sunday)),
+                            label: Text(
+                              l10n.weekStartOptionLabel(WeekStartDay.sunday),
+                            ),
                           ),
                           ButtonSegment(
                             value: WeekStartDay.monday,
-                            label: Text(l10n.weekStartOptionLabel(WeekStartDay.monday)),
+                            label: Text(
+                              l10n.weekStartOptionLabel(WeekStartDay.monday),
+                            ),
                           ),
                         ],
                         selected: <WeekStartDay>{s.weekStartDay},
@@ -219,8 +388,8 @@ class SettingsScreen extends StatelessWidget {
                         children: <Widget>[
                           _LeadingIcon(
                             icon: LucideIcons.languages,
-                            color: p.tealDark,
-                            bg: p.tealSoft,
+                            color: pColors.tealDark,
+                            bg: pColors.tealSoft,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -232,7 +401,7 @@ class SettingsScreen extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
-                                    color: p.ink,
+                                    color: pColors.ink,
                                   ),
                                 ),
                                 Text(
@@ -249,8 +418,14 @@ class SettingsScreen extends StatelessWidget {
                         width: double.infinity,
                         child: SegmentedButton<String>(
                           segments: const <ButtonSegment<String>>[
-                            ButtonSegment<String>(value: 'en', label: Text('English')),
-                            ButtonSegment<String>(value: 'bn', label: Text('বাংলা')),
+                            ButtonSegment<String>(
+                              value: 'en',
+                              label: Text('English'),
+                            ),
+                            ButtonSegment<String>(
+                              value: 'bn',
+                              label: Text('বাংলা'),
+                            ),
                           ],
                           selected: <String>{s.localeCode},
                           onSelectionChanged: (sel) {
@@ -280,11 +455,81 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _shareLatestBackup(BuildContext context) async {
+    final l10n = controller.l10n;
+    try {
+      final (filename, bytes) = await controller.buildBackupBytesForShare();
+      final tmpDir = await getTemporaryDirectory();
+      final tmpFile = File(p.join(tmpDir.path, filename));
+      await tmpFile.writeAsBytes(bytes, flush: true);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: <XFile>[
+            XFile(tmpFile.path, mimeType: 'application/octet-stream'),
+          ],
+          subject: filename,
+        ),
+      );
+    } on Object {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(
+              l10n.isBangla
+                  ? 'ব্যাকআপ শেয়ার করা যায়নি।'
+                  : 'Could not share backup right now.',
+            ),
+          ),
+        );
+    }
+  }
+
+  Future<void> _restoreRollback(BuildContext context) async {
+    final l10n = controller.l10n;
+    final ok = await showConfirmDialog(
+      context,
+      title: l10n.recoverRollback,
+      message: l10n.recoverRollbackSub,
+      confirmLabel: l10n.restore,
+      cancelLabel: l10n.cancel,
+    );
+    if (!ok || !context.mounted) return;
+    final res = await controller.restoreFromRollback();
+    if (!context.mounted) return;
+    res.when(
+      ok: (_) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text(
+                l10n.isBangla
+                    ? 'আগের তথ্য সফলভাবে ফিরিয়ে আনা হয়েছে!'
+                    : 'Previous snapshot restored safely!',
+              ),
+            ),
+          );
+      },
+      err: (e) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text(e.message),
+            ),
+          );
+      },
+    );
+  }
+
   Future<void> _pickAndRestoreBackup(BuildContext context) async {
     final l10n = controller.l10n;
     try {
-      // Use FileType.any because Android 12+ SAF pickers often grey out unknown custom extensions like .medr.
-      // Strict `.medr` extension + ZIP magic + manifest + per-file SHA-256 verification runs immediately below.
       final result = await FilePicker.pickFiles(type: FileType.any);
       if (result.isEmpty) return;
       final picked = result.first;
@@ -362,10 +607,8 @@ class SettingsScreen extends StatelessWidget {
             cancelLabel: l10n.cancel,
           );
           if (!ok || !context.mounted) return;
-          final applied = await controller.restoreFromMedr(
-            filename: displayName,
-            archiveBytes: archiveBytes,
-          );
+          // Single-pass restore: reuse already-verified BackupEnvelope!
+          final applied = await controller.restoreFromEnvelope(env);
           if (!context.mounted) return;
           applied.when(
             ok: (_) {
@@ -411,6 +654,61 @@ class SettingsScreen extends StatelessWidget {
           );
       }
     }
+  }
+}
+
+class _StepperSettingRow extends StatelessWidget {
+  const _StepperSettingRow({
+    required this.label,
+    required this.valueText,
+    required this.onMinus,
+    required this.onPlus,
+  });
+
+  final String label;
+  final String valueText;
+  final VoidCallback? onMinus;
+  final VoidCallback? onPlus;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppColors.of(context);
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: p.ink,
+            ),
+          ),
+        ),
+        IconButton.outlined(
+          onPressed: onMinus,
+          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+          icon: const Icon(LucideIcons.minus, size: 16),
+        ),
+        SizedBox(
+          width: 48,
+          child: Text(
+            valueText,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: p.tealDark,
+            ),
+          ),
+        ),
+        IconButton.outlined(
+          onPressed: onPlus,
+          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+          icon: const Icon(LucideIcons.plus, size: 16),
+        ),
+      ],
+    );
   }
 }
 

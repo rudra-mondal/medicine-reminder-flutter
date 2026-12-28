@@ -36,7 +36,7 @@ class AlarmCoordinator {
     );
     await _widgetSync.syncSnapshot(snapshotJson);
 
-    // 2. Rebuild & sync rolling 14-day alarm horizon (capped <=120 primary triggers).
+    // 2. Rebuild & sync rolling 30-day alarm horizon (capped <=450 total triggers).
     final plan = NotificationPlanner.buildPlan(
       medicines: medicines,
       overrides: overrides,
@@ -90,5 +90,9 @@ class AlarmCoordinator {
       timeIso: timeIso,
       ids: ids,
     );
+  }
+
+  Future<void> cancelMedicine(String medicineId) async {
+    await _bridge.cancelMedicineAlarms(medicineId);
   }
 }

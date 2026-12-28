@@ -226,7 +226,7 @@ abstract final class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          minimumSize: const Size(48, 44),
+          minimumSize: const Size(48, 48),
           foregroundColor: isDark ? palette.tealDark : palette.teal,
           textStyle: TextStyle(
             fontFamily: activeFont,

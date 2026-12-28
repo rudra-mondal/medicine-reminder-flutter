@@ -37,11 +37,13 @@ class ActivePhaseInfo {
     required this.phase,
     required this.index,
     required this.count,
+    required this.phaseStart,
   });
 
   final SchedulePhase phase;
   final int index; // 0-based
   final int count;
+  final DateKey phaseStart;
 }
 
 /// Pure deterministic recurrence, multi-phase taper, per-bela slot, quantity-course & override engine.
@@ -67,7 +69,12 @@ abstract final class ScheduleEngine {
       final days = p.durationDays.clamp(1, 365);
       final end = cursor.addDays(days - 1);
       if (!date.isBefore(cursor) && !date.isAfter(end)) {
-        return ActivePhaseInfo(phase: p, index: i, count: phases.length);
+        return ActivePhaseInfo(
+          phase: p,
+          index: i,
+          count: phases.length,
+          phaseStart: cursor,
+        );
       }
       cursor = end.addDays(1);
     }
@@ -141,7 +148,7 @@ abstract final class ScheduleEngine {
         cycleOffDays: null,
         monthlyDays: null,
         clampMonthEnd: true,
-        anchorDate: medicine.startDate,
+        anchorDate: ap.phaseStart,
         date: date,
       );
     }
@@ -289,18 +296,25 @@ abstract final class ScheduleEngine {
 
         // Skipped slots remain visible (with Undo) and do NOT consume pill supply!
         if (log?.status == DoseLogStatus.skipped) {
-          slotUnits[dtKey] = _fromMilli(desiredMilli);
+          final displayMilli = (!isExplicitOverride &&
+                  remainingMilli > 0 &&
+                  remainingMilli < desiredMilli)
+              ? remainingMilli
+              : desiredMilli;
+          slotUnits[dtKey] = _fromMilli(displayMilli);
           lastActiveDate = date;
           continue;
         }
 
         if (log?.status == DoseLogStatus.taken) {
-          final allocated = (!isExplicitOverride &&
-                  remainingMilli > 0 &&
-                  remainingMilli < desiredMilli)
-              ? remainingMilli
-              : (log?.unitsTaken != null && log!.unitsTaken! > 0
-                  ? _toMilli(log.unitsTaken!)
+          final loggedMilli = (log?.unitsTaken != null && log!.unitsTaken! > 0)
+              ? _toMilli(log.unitsTaken!)
+              : null;
+          final allocated = loggedMilli ??
+              ((!isExplicitOverride &&
+                      remainingMilli > 0 &&
+                      remainingMilli < desiredMilli)
+                  ? remainingMilli
                   : desiredMilli);
           slotUnits[dtKey] = _fromMilli(allocated);
           takenMilli += allocated;
@@ -330,6 +344,21 @@ abstract final class ScheduleEngine {
           projectedEndDate = date;
         }
       }
+    }
+
+    // Include orphaned taken logs (e.g. after skipDay or time edit) in takenUnits total.
+    final accountedKeys = slotUnits.keys
+        .map((dtKey) => '${medicine.id}|$dtKey')
+        .toSet();
+    for (final entry in latestLogByKey.entries) {
+      final log = entry.value;
+      if (log.medicineId != medicine.id) continue;
+      if (log.status != DoseLogStatus.taken) continue;
+      if (accountedKeys.contains(entry.key)) continue;
+      final orphanUnits = (log.unitsTaken != null && log.unitsTaken! > 0)
+          ? log.unitsTaken!
+          : medicine.unitsPerDose;
+      takenMilli += _toMilli(orphanUnits);
     }
 
     final remainingToTakeMilli = totalMilli - takenMilli;
@@ -362,12 +391,25 @@ abstract final class ScheduleEngine {
         ? medicines
         : medicines.where((m) => m.id == filterMedicineId).toList();
 
+    final latestLogByKey = precomputedLogs ?? indexLatestLogs(logs);
+
     final relevantMeds = filteredMeds.where((m) {
       if (!m.isDeleted) return true;
       final delDate = DateKey.fromDateTime(
         DateTime.fromMillisecondsSinceEpoch(m.deletedAtMs!),
       );
-      return date.isBefore(delDate);
+      if (date.isBefore(delDate)) return true;
+      if (date == delDate) {
+        // Retain same-day taken/skipped history if user took a dose and archived later that day.
+        final prefix = '${m.id}|${date.iso}|';
+        return latestLogByKey.entries.any(
+          (e) =>
+              e.key.startsWith(prefix) &&
+              (e.value.status == DoseLogStatus.taken ||
+                  e.value.status == DoseLogStatus.skipped),
+        );
+      }
+      return false;
     }).toList();
 
     final overridesByMed = <String, List<DayOverride>>{};
@@ -376,8 +418,6 @@ abstract final class ScheduleEngine {
         overridesByMed.putIfAbsent(ov.medicineId, () => <DayOverride>[]).add(ov);
       }
     }
-
-    final latestLogByKey = precomputedLogs ?? indexLatestLogs(logs);
 
     final instances = <ScheduledDoseInstance>[];
     var anyOverride = false;
@@ -398,15 +438,13 @@ abstract final class ScheduleEngine {
       final staticEnd = med.effectiveStaticEndDate;
       if (!med.isDeleted) {
         final withinCourse = med.isQuantityCourse
-            ? (date.isOnOrAfter(med.startDate) && !projection!.isCompleted)
+            ? (date.isOnOrAfter(med.startDate) &&
+                (!projection!.isCompleted ||
+                    (projection.lastActiveDate != null &&
+                        date.isOnOrBefore(projection.lastActiveDate!))))
             : (date.isOnOrAfter(med.startDate) &&
                 (staticEnd == null || date.isOnOrBefore(staticEnd)));
         if (withinCourse) {
-          anyActiveMedicine = true;
-        } else if (date.isAfter(med.startDate) &&
-            (staticEnd != null || (med.isQuantityCourse && projection!.isCompleted))) {
-          // Completed course still exists, just inactive on this date.
-        } else {
           anyActiveMedicine = true;
         }
       }
@@ -422,9 +460,38 @@ abstract final class ScheduleEngine {
       final activePhase = activePhaseFor(med, date);
       final slotMap = <TimeOfDayKey, _SlotMeta>{};
 
-      if (!paused && matchesBaseRecurrence(med, date)) {
+      if (med.isDeleted) {
+        // Only keep same-day logs that were already marked taken/skipped before archiving.
+        final delDate = DateKey.fromDateTime(
+          DateTime.fromMillisecondsSinceEpoch(med.deletedAtMs!),
+        );
+        if (date == delDate) {
+          for (final s in slotsForDate(med, date)) {
+            final log = latestLogByKey['${med.id}|${date.iso}|${s.time.iso}'];
+            if (log != null &&
+                (log.status == DoseLogStatus.taken ||
+                    log.status == DoseLogStatus.skipped)) {
+              slotMap[s.time] = _SlotMeta(config: s, unitsAmount: s.units);
+            }
+          }
+        } else if (matchesBaseRecurrence(med, date)) {
+          for (final s in slotsForDate(med, date)) {
+            slotMap[s.time] = _SlotMeta(config: s, unitsAmount: s.units);
+          }
+        }
+      } else if (!paused && matchesBaseRecurrence(med, date)) {
         for (final s in slotsForDate(med, date)) {
           slotMap[s.time] = _SlotMeta(config: s, unitsAmount: s.units);
+        }
+      } else if (paused && matchesBaseRecurrence(med, date)) {
+        // Keep same-day taken/skipped doses visible even after pausing later the same day.
+        for (final s in slotsForDate(med, date)) {
+          final log = latestLogByKey['${med.id}|${date.iso}|${s.time.iso}'];
+          if (log != null &&
+              (log.status == DoseLogStatus.taken ||
+                  log.status == DoseLogStatus.skipped)) {
+            slotMap[s.time] = _SlotMeta(config: s, unitsAmount: s.units);
+          }
         }
       }
 
@@ -447,6 +514,9 @@ abstract final class ScheduleEngine {
           final fallbackSlot = med.effectiveSlots.first;
           final time = ov.timeKey ?? fallbackSlot.time;
           final existing = slotMap[time];
+          final resolvedUnits = ov.unitsAmount ??
+              existing?.unitsAmount ??
+              fallbackSlot.units;
           slotMap[time] = _SlotMeta(
             config: existing?.config,
             isOverrideExtra: ov.overrideType == DayOverrideType.extraDose ||
@@ -454,9 +524,7 @@ abstract final class ScheduleEngine {
             isShiftedIn: ov.overrideType == DayOverrideType.shiftIn ||
                 (existing?.isShiftedIn ?? false),
             linkedDate: ov.linkedDate ?? existing?.linkedDate,
-            unitsAmount: ov.overrideType == DayOverrideType.extraDose
-                ? (ov.unitsAmount ?? existing?.unitsAmount ?? fallbackSlot.units)
-                : (existing?.unitsAmount ?? fallbackSlot.units),
+            unitsAmount: resolvedUnits,
             note: ov.note.isNotEmpty ? ov.note : (existing?.note ?? ''),
           );
         }
@@ -474,7 +542,8 @@ abstract final class ScheduleEngine {
         }
         final key = '${med.id}|${date.iso}|${time.iso}';
         final log = latestLogByKey[key];
-        final reminderEnabled = cfg?.reminderEnabled ?? med.alertPolicy.hasAnyAlert;
+        final reminderEnabled = cfg?.reminderEnabled ??
+            (med.alertPolicy.hasAnyAlert && med.effectiveSlots.any((s) => s.reminderEnabled));
         final state = _resolveDoseState(
           date: date,
           time: time,
@@ -521,7 +590,7 @@ abstract final class ScheduleEngine {
       date: date,
       today: today,
       doses: instances,
-      anyActiveMedicine: anyActiveMedicine || relevantMeds.any((m) => !m.isDeleted),
+      anyActiveMedicine: anyActiveMedicine,
       anyPaused: anyPaused,
     );
 
@@ -543,18 +612,22 @@ abstract final class ScheduleEngine {
     required DateTime now,
     String? filterMedicineId,
     int overdueGraceMinutes = defaultOverdueGraceMinutes,
+    Map<String, QuantityCourseProjection>? precomputedProjections,
+    Map<String, DoseLog>? precomputedLogs,
   }) {
     if (end.isBefore(start)) return const <DaySummary>[];
-    final latestLogs = indexLatestLogs(logs);
-    final projections = <String, QuantityCourseProjection>{};
-    for (final m in medicines) {
-      if (filterMedicineId != null && m.id != filterMedicineId) continue;
-      if (m.isQuantityCourse) {
-        projections[m.id] = projectQuantityCourse(
-          medicine: m,
-          overrides: overrides,
-          latestLogByKey: latestLogs,
-        );
+    final latestLogs = precomputedLogs ?? indexLatestLogs(logs);
+    final projections = precomputedProjections ?? <String, QuantityCourseProjection>{};
+    if (precomputedProjections == null) {
+      for (final m in medicines) {
+        if (filterMedicineId != null && m.id != filterMedicineId) continue;
+        if (m.isQuantityCourse) {
+          projections[m.id] = projectQuantityCourse(
+            medicine: m,
+            overrides: overrides,
+            latestLogByKey: latestLogs,
+          );
+        }
       }
     }
     final count = start.daysUntil(end) + 1;

@@ -54,9 +54,15 @@ abstract final class WidgetSnapshotBuilder {
     );
 
     final nextPending = todaySummary.doses.where((d) => d.isActionable).firstOrNull;
+    final completedDoseKeys = <String>[];
     final dayCache = <String, Object?>{};
     for (final d in cachedDays) {
       final isPast = d.date.isBefore(today);
+      for (final dose in d.doses) {
+        if (dose.isTaken || dose.isSkipped) {
+          completedDoseKeys.add('${dose.medicine.id}|${dose.date.iso}|${dose.time.iso}');
+        }
+      }
       dayCache[d.date.iso] = <String, Object?>{
         'dateIso': d.date.iso,
         'display': l10n.shortDateWithDay(d.date),
@@ -70,13 +76,16 @@ abstract final class WidgetSnapshotBuilder {
         'hasOverride': d.hasOverride,
         'dotColors': _dedupDotColors(d),
         if (!isPast)
-          'doses': d.doses.take(8).map((dose) => _encodeDose(dose, l10n)).toList(),
+          'doses': d.doses.map((dose) => _encodeDose(dose, l10n)).toList(),
       };
     }
 
     return <String, Object?>{
       'schemaVersion': schemaVersion,
       'localeCode': l10n.localeCode,
+      'isDarkMode': settings.isDarkMode,
+      'hideOnLockScreen': settings.hideOnLockScreen,
+      'overdueGraceMinutes': settings.overdueGraceMinutes,
       'generatedAtMs': now.millisecondsSinceEpoch,
       'todayIso': today.iso,
       'todayDisplay': l10n.shortDateWithDay(today),
@@ -85,10 +94,11 @@ abstract final class WidgetSnapshotBuilder {
       'todayTotal': todaySummary.totalCount,
       'todayTaken': todaySummary.takenCount,
       'todayPending': todaySummary.pendingCount,
+      'completedDoseKeys': completedDoseKeys,
       'strings': l10n.nativeWidgetStrings(),
       'nextDose': nextPending == null ? null : _encodeDose(nextPending, l10n),
       'todayDoses':
-          todaySummary.doses.take(8).map((d) => _encodeDose(d, l10n)).toList(),
+          todaySummary.doses.map((d) => _encodeDose(d, l10n)).toList(),
       'weekStrip': weekDays.map((d) {
         return <String, Object?>{
           'dateIso': d.date.iso,

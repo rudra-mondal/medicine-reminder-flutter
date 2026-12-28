@@ -1,81 +1,130 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/alarm_scroll_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/alarm_bg_navy"
-    android:gravity="center_horizontal"
-    android:orientation="vertical"
-    android:padding="28dp">
+    android:fillViewport="true">
 
-    <TextView
-        android:id="@+id/alarm_time_label"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="48dp"
-        android:letterSpacing="0.12"
-        android:text="TIME FOR YOUR MEDICINE"
-        android:textColor="@color/mr_peach"
-        android:textSize="13sp"
-        android:textStyle="bold" />
-
-    <ImageView
-        android:id="@+id/alarm_med_photo"
-        android:layout_width="136dp"
-        android:layout_height="136dp"
-        android:layout_marginTop="36dp"
-        android:background="@drawable/alarm_btn_outline"
-        android:padding="14dp"
-        android:scaleType="centerCrop"
-        android:contentDescription="Medicine photo" />
-
-    <TextView
-        android:id="@+id/alarm_med_name"
+    <LinearLayout
+        android:id="@+id/alarm_content_root"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="28dp"
-        android:gravity="center"
-        android:text="Medicine"
-        android:textColor="#FFFFFF"
-        android:textSize="30sp"
-        android:textStyle="bold" />
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingLeft="24dp"
+        android:paddingTop="28dp"
+        android:paddingRight="24dp"
+        android:paddingBottom="24dp">
 
-    <TextView
-        android:id="@+id/alarm_med_detail"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:gravity="center"
-        android:text="1 tablet  •  After breakfast"
-        android:textColor="@color/mr_frost"
-        android:textSize="18sp" />
+        <TextView
+            android:id="@+id/alarm_time_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="center"
+            android:letterSpacing="0.08"
+            android:text="TIME FOR YOUR MEDICINE"
+            android:textColor="@color/mr_peach"
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
-    <TextView
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+        <!-- Single-medicine hero block -->
+        <LinearLayout
+            android:id="@+id/alarm_single_block"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
 
-    <Button
-        android:id="@+id/btn_alarm_taken"
-        android:layout_width="match_parent"
-        android:layout_height="64dp"
-        android:background="@drawable/alarm_btn_white"
-        android:text="MARK TAKEN  ✓"
-        android:textAllCaps="false"
-        android:textColor="@color/mr_navy"
-        android:textSize="19sp"
-        android:textStyle="bold" />
+            <ImageView
+                android:id="@+id/alarm_med_photo"
+                android:layout_width="136dp"
+                android:layout_height="136dp"
+                android:layout_marginTop="28dp"
+                android:background="@drawable/alarm_btn_outline"
+                android:contentDescription="Medicine photo"
+                android:padding="14dp"
+                android:scaleType="centerCrop" />
 
-    <Button
-        android:id="@+id/btn_alarm_snooze"
-        android:layout_width="match_parent"
-        android:layout_height="54dp"
-        android:layout_marginTop="14dp"
-        android:layout_marginBottom="24dp"
-        android:background="@drawable/alarm_btn_outline"
-        android:text="Snooze 15 min"
-        android:textAllCaps="false"
-        android:textColor="#FFFFFF"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+            <TextView
+                android:id="@+id/alarm_med_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:gravity="center"
+                android:text="Medicine"
+                android:textColor="#FFFFFF"
+                android:textSize="28sp"
+                android:textStyle="bold" />
 
-</LinearLayout>
+            <TextView
+                android:id="@+id/alarm_med_detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center"
+                android:text="1 tablet  •  After breakfast"
+                android:textColor="@color/mr_frost"
+                android:textSize="17sp" />
+        </LinearLayout>
+
+        <!-- Grouped multi-medicine block (shown when 2+ medicines share the alarm) -->
+        <LinearLayout
+            android:id="@+id/alarm_group_block"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/alarm_group_heading"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:gravity="center"
+                android:text="2 medicines due"
+                android:textColor="#FFFFFF"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/alarm_group_list"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:minHeight="24dp" />
+
+        <Button
+            android:id="@+id/btn_alarm_taken"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:background="@drawable/alarm_btn_white"
+            android:text="MARK TAKEN  ✓"
+            android:textAllCaps="false"
+            android:textColor="@color/mr_navy"
+            android:textSize="19sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btn_alarm_snooze"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="14dp"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/alarm_btn_outline"
+            android:text="Snooze 15 min"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+    </LinearLayout>
+</ScrollView>

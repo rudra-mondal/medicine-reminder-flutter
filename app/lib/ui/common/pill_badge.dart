@@ -38,7 +38,8 @@ class PillBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final tint = Color(colorHex);
     final file = photoStore?.resolveSafe(photoRelPath);
-    if (file != null && file.existsSync()) {
+    if (file != null) {
+      final dpr = MediaQuery.devicePixelRatioOf(context);
       return ClipRRect(
         borderRadius: BorderRadius.circular(size * 0.28),
         child: Image.file(
@@ -46,7 +47,7 @@ class PillBadge extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          cacheWidth: (size * 2).round(),
+          cacheWidth: (size * dpr).round().clamp(48, 512),
           errorBuilder: (_, _, _) => _fallback(tint),
         ),
       );
@@ -201,73 +202,85 @@ class _HoldToEditButtonState extends State<HoldToEditButton>
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (e) {
-        _holding = true;
-        _downPos = e.position;
-        _ctrl.forward(from: 0);
-      },
-      onPointerMove: (e) {
-        final start = _downPos;
-        if (_holding && start != null && (e.position - start).distance > 16) {
-          _cancelHold();
-        }
-      },
-      onPointerUp: (_) => _cancelHold(),
-      onPointerCancel: (_) => _cancelHold(),
-      child: AnimatedBuilder(
-        animation: _ctrl,
-        builder: (context, _) {
-          final p = AppColors.of(context);
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: Color.lerp(
-                p.surfaceMuted,
-                p.tealSoft,
-                _ctrl.value,
-              ),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Color.lerp(
-                  p.border,
-                  p.teal,
-                  _ctrl.value,
-                )!,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: _ctrl.value > 0
-                      ? CircularProgressIndicator(
-                          value: _ctrl.value,
-                          strokeWidth: 2.2,
-                          color: p.tealDark,
-                        )
-                      : Icon(
-                          LucideIcons.lockOpen,
-                          size: 15,
-                          color: p.inkSecondary,
-                        ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  widget.label,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: p.inkSecondary,
+    return Semantics(
+      button: true,
+      label: widget.label,
+      onLongPress: widget.onUnlocked,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) {
+          _holding = true;
+          _downPos = e.position;
+          _ctrl.forward(from: 0);
+        },
+        onPointerMove: (e) {
+          final start = _downPos;
+          if (_holding && start != null && (e.position - start).distance > 16) {
+            _cancelHold();
+          }
+        },
+        onPointerUp: (_) => _cancelHold(),
+        onPointerCancel: (_) => _cancelHold(),
+        child: AnimatedBuilder(
+          animation: _ctrl,
+          builder: (context, _) {
+            final p = AppColors.of(context);
+            return ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Color.lerp(
+                    p.surfaceMuted,
+                    p.tealSoft,
+                    _ctrl.value,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Color.lerp(
+                      p.border,
+                      p.teal,
+                      _ctrl.value,
+                    )!,
                   ),
                 ),
-              ],
-            ),
-          );
-        },
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: _ctrl.value > 0
+                          ? CircularProgressIndicator(
+                              value: _ctrl.value,
+                              strokeWidth: 2.2,
+                              color: p.tealDark,
+                            )
+                          : Icon(
+                              LucideIcons.lockOpen,
+                              size: 15,
+                              color: p.inkSecondary,
+                            ),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        widget.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: p.inkSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -279,11 +292,13 @@ class HoldToSkipButton extends StatefulWidget {
     super.key,
     required this.label,
     required this.onCompleted,
+    this.shortTapHint,
     this.holdDuration = const Duration(milliseconds: 1200),
   });
 
   final String label;
   final VoidCallback onCompleted;
+  final String? shortTapHint;
   final Duration holdDuration;
 
   @override
@@ -308,12 +323,27 @@ class _HoldToSkipButtonState extends State<HoldToSkipButton>
       }
     });
 
-  void _cancelHold() {
-    if (!_holding && _ctrl.value == 0) return;
+  void _cancelHold({bool fromPointerUp = false}) {
+    final wasHolding = _holding;
+    final progress = _ctrl.value;
+    if (!wasHolding && progress == 0) return;
     _holding = false;
     _downPos = null;
     if (_ctrl.status != AnimationStatus.completed) {
       _ctrl.reverse();
+    }
+    if (fromPointerUp && wasHolding && progress < 0.95 && mounted) {
+      final hint = widget.shortTapHint;
+      if (hint != null && hint.isNotEmpty) {
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        messenger?.hideCurrentSnackBar();
+        messenger?.showSnackBar(
+          SnackBar(
+            content: Text(hint),
+            duration: const Duration(milliseconds: 1800),
+          ),
+        );
+      }
     }
   }
 
@@ -325,88 +355,101 @@ class _HoldToSkipButtonState extends State<HoldToSkipButton>
 
   @override
   Widget build(BuildContext context) {
-    return Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (e) {
-        _holding = true;
-        _downPos = e.position;
-        HapticFeedback.selectionClick();
-        _ctrl.forward(from: 0);
-      },
-      onPointerMove: (e) {
-        final start = _downPos;
-        if (_holding && start != null && (e.position - start).distance > 16) {
-          _cancelHold();
-        }
-      },
-      onPointerUp: (_) => _cancelHold(),
-      onPointerCancel: (_) => _cancelHold(),
-      child: AnimatedBuilder(
-        animation: _ctrl,
-        builder: (context, _) {
-          final p = AppColors.of(context);
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Container(
-              height: 48,
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: Color.lerp(
-                    p.borderStrong,
-                    p.amber,
-                    _ctrl.value,
-                  )!,
-                ),
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: <Widget>[
-                  if (_ctrl.value > 0)
-                    FractionallySizedBox(
-                      alignment: Alignment.centerLeft,
-                      widthFactor: _ctrl.value,
-                      child: Container(
-                        color: p.amberSoft,
-                      ),
+    return Semantics(
+      button: true,
+      label: widget.label,
+      hint: widget.shortTapHint ?? 'Press and hold to skip',
+      onLongPress: widget.onCompleted,
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (e) {
+          _holding = true;
+          _downPos = e.position;
+          HapticFeedback.selectionClick();
+          _ctrl.forward(from: 0);
+        },
+        onPointerMove: (e) {
+          final start = _downPos;
+          if (_holding && start != null && (e.position - start).distance > 16) {
+            _cancelHold();
+          }
+        },
+        onPointerUp: (_) => _cancelHold(fromPointerUp: true),
+        onPointerCancel: (_) => _cancelHold(),
+        child: AnimatedBuilder(
+          animation: _ctrl,
+          builder: (context, _) {
+            final p = AppColors.of(context);
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Color.lerp(
+                        p.borderStrong,
+                        p.amber,
+                        _ctrl.value,
+                      )!,
                     ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: <Widget>[
-                      Icon(
-                        LucideIcons.skipForward,
-                        size: 18,
-                        color: Color.lerp(
-                          p.inkSecondary,
-                          p.amber,
-                          _ctrl.value,
+                      if (_ctrl.value > 0)
+                        Positioned.fill(
+                          child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: _ctrl.value,
+                            child: Container(
+                              color: p.amberSoft,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 5),
-                      Flexible(
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          Icon(
+                            LucideIcons.skipForward,
+                            size: 18,
                             color: Color.lerp(
-                              p.ink,
+                              p.inkSecondary,
                               p.amber,
                               _ctrl.value,
                             ),
                           ),
-                        ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              widget.label,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Color.lerp(
+                                  p.ink,
+                                  p.amber,
+                                  _ctrl.value,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

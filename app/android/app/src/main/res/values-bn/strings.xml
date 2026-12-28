@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Medicine Reminder</string>
+    <string name="widget_badge_name">ওষুধ ব্যাজ (1x1)</string>
+    <string name="widget_badge_desc">এক নজরে আজকের অবস্থা: খাওয়া বাকি, শেষ, নাকি বিরতি।</string>
+    <string name="widget_today_status_name">আজকের অবস্থা ও চেক-অফ</string>
+    <string name="widget_today_status_desc">আজ ওষুধ আছে না বিরতি, পরের ডোজ ও দ্রুত খেয়েছি বাটন।</string>
+    <string name="widget_today_tomorrow_name">আজকের ওষুধের তালিকা</string>
+    <string name="widget_today_tomorrow_desc">আজকের সব ওষুধ দেখুন এবং এক ট্যাপে খেয়েছি দিন।</string>
+    <string name="widget_weekly_strip_name">সাপ্তাহিক তালিকা</string>
+    <string name="widget_weekly_strip_desc">7 দিনের ওষুধ খাওয়া ও বিরতির নিয়ম এক নজরে।</string>
+</resources>

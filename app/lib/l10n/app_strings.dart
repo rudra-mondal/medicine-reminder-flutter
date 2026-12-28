@@ -91,6 +91,9 @@ class AppL10n {
       isBangla ? '$time12 এ আবার মনে করানো হবে' : 'Snoozed until $time12';
   String get snoozed => isBangla ? 'একটু পরে' : 'Snoozed';
   String get holdToSkip => isBangla ? 'আজকে বাদ দিন' : 'Hold to skip';
+  String get holdToSkipHint => isBangla
+      ? 'বাদ দিতে বাটনটি চেপে ধরে রাখুন'
+      : 'Press and hold the button to skip';
   String get skip => isBangla ? 'বাদ দিন' : 'Skip';
   String get skipped => isBangla ? 'বাদ দেওয়া' : 'Skipped';
   String get undo => isBangla ? 'আগের অবস্থায়' : 'Undo';
@@ -138,6 +141,62 @@ class AppL10n {
   String get saveMedicine => isBangla ? 'সেভ করুন' : 'Save Medicine';
   String get saveChanges => isBangla ? 'পরিবর্তন সেভ করুন' : 'Save Changes';
   String get cancel => isBangla ? 'বাতিল' : 'Cancel';
+  String get retry => isBangla ? 'আবার চেষ্টা করুন' : 'Retry';
+  String get loadFailedTitle =>
+      isBangla ? 'তথ্য লোড করা যায়নি' : 'Could not load your data';
+  String get discardTitle =>
+      isBangla ? 'পরিবর্তন বাদ দেবেন?' : 'Discard changes?';
+  String get discardMessage => isBangla
+      ? 'সেভ না করে বের হলে আপনার লেখা তথ্য মুছে যাবে।'
+      : 'Your unsaved changes will be lost if you go back.';
+  String get keepEditing => isBangla ? 'এখানে থাকুন' : 'Keep editing';
+  String get discard => isBangla ? 'বাদ দিন' : 'Discard';
+  String get duplicateAlarmTime => isBangla
+      ? 'দুই বেলার অ্যালার্মের সময় এক হতে পারে না। সময় বদলান।'
+      : 'Two time slots cannot use the same alarm time. Pick different times.';
+  String get restockTitle =>
+      isBangla ? 'স্টকে যোগ করুন' : 'Add to stock';
+  String get hideOnLockScreen =>
+      isBangla ? 'লক স্ক্রিনে ওষুধের নাম লুকান' : 'Hide medicine names on lock screen';
+  String get hideOnLockScreenSub => isBangla
+      ? 'ফোন লক থাকলে শুধু সাধারণ রিমাইন্ডার দেখাবে'
+      : 'Shows a private reminder on lock screen until unlocked';
+  String get recoverRollback =>
+      isBangla ? 'রিস্টোরের আগের অবস্থায় ফিরুন' : 'Restore previous snapshot';
+  String get recoverRollbackSub => isBangla
+      ? 'শেষ রিস্টোরের ঠিক আগের তথ্য ফিরিয়ে আনুন'
+      : 'Reverts to the safety copy saved right before last restore';
+  String get shareBackup =>
+      isBangla ? 'ব্যাকআপ শেয়ার করুন' : 'Share latest backup';
+  String get shareBackupSub => isBangla
+      ? 'সর্বশেষ .medr ফাইল হোয়াটসঅ্যাপ বা ড্রাইভে পাঠান'
+      : 'Send the latest .medr file to Drive, chat, or another phone';
+  String get step5ReviewTitle =>
+      isBangla ? 'সংক্ষিপ্ত রিভিউ' : 'Quick review';
+  String yesterdayMissedBanner(int count) => isBangla
+      ? 'গতকাল $countটি ওষুধ খাওয়া বাকি ছিল'
+      : '$count dose${count == 1 ? '' : 's'} missed yesterday';
+  String get noAlertWarning => isBangla
+      ? 'সব রিমাইন্ডার বন্ধ থাকায় কোনো অ্যালার্ম বাজবে না।'
+      : 'All alert options are off — no alarms will ring for this medicine.';
+  String get alarmOffLabel =>
+      isBangla ? 'অ্যালার্ম বন্ধ' : 'Alarm off';
+  String get defaultMedName => isBangla ? 'ওষুধ' : 'Medicine';
+  String get defaultSnoozeLabel =>
+      isBangla ? 'ডিফল্ট স্নুজ সময়' : 'Default snooze duration';
+  String get defaultNagIntervalLabel =>
+      isBangla ? 'রিমাইন্ডার পুনরাবৃত্তি' : 'Follow-up reminder gap';
+  String get defaultNagRepeatsLabel =>
+      isBangla ? 'সর্বোচ্চ কতবার মনে করাবে' : 'Max follow-up reminders';
+  String get overdueGraceLabel =>
+      isBangla ? 'দেরি হিসেবে ধরবে' : 'Mark overdue after';
+  String get testNotifBlocked => isBangla
+      ? 'নোটিফিকেশন বন্ধ আছে। ফোন সেটআপ থেকে চালু করুন।'
+      : 'Notifications are disabled. Enable them above first.';
+  String backupSavedTo(String path) =>
+      isBangla ? 'ব্যাকআপ সেভ হয়েছে: $path' : 'Backup saved: $path';
+
+  String get tapToMarkHint => isBangla ? 'ওষুধের সারিতে চাপলে খাওয়া হবে' : 'Tap a dose to mark taken';
   String get close => isBangla ? 'বন্ধ করুন' : 'Close';
   String get delete => isBangla ? 'মুছে ফেলুন' : 'Delete';
   String get medicinesHint => isBangla
@@ -380,7 +439,11 @@ class AppL10n {
         'badgePause': isBangla ? 'বন্ধ' : 'PAUSE',
         'badgeOpen': isBangla ? 'খুলুন' : 'OPEN',
         'tapRefresh': isBangla ? 'ট্যাপ করে আপডেট করুন' : "Tap to refresh today's schedule",
-        'tapToMarkHint': isBangla ? 'গোল চিহ্নে চাপলে খাওয়া হবে' : 'Tap a dose to mark taken',
+        'tapToMarkHint': isBangla ? 'ওষুধের সারিতে চাপলে খাওয়া হবে' : 'Tap a dose to mark taken',
+        'alarmSubtitle': isBangla ? 'ওষুধ খাওয়ার সময় হয়েছে' : 'Time for your medicine',
+        'alarmPhotoDesc': isBangla ? 'ওষুধের ছবি' : 'Medicine photo',
+        'privacySubtitle': isBangla ? 'ওষুধের রিমাইন্ডার রয়েছে' : 'You have a medicine reminder',
+        'defaultMedName': isBangla ? 'ওষুধ' : 'Medicine',
         'moreDosesFmt': isBangla ? 'আরও {n}টি ওষুধ আছে' : '+{n} more in app',
         'notifTakenBtn': isBangla ? 'খেয়েছি' : 'MARK TAKEN',
         'notifSnoozeFmt': isBangla ? '{min} মি. পরে' : 'Snooze {min}m',
@@ -389,6 +452,12 @@ class AppL10n {
         'alarmPreviewHeader': isBangla ? 'অ্যালার্ম প্রিভিউ' : 'PREVIEW ALARM',
         'alarmTakenBtn': isBangla ? 'খেয়েছি  ✓' : 'MARK TAKEN  ✓',
         'alarmSnoozeFmt': isBangla ? '{min} মিনিট পরে মনে করাও' : 'Snooze {min} min',
+        'alarmGroupCountFmt': isBangla ? '{n}টি ওষুধ একসাথে' : '{n} medicines due',
+        'alarmMarkAllBtn': isBangla ? 'সবগুলো খেয়েছি  ✓' : 'MARK ALL TAKEN  ✓',
+        'alarmSnoozeAllFmt': isBangla ? 'সবগুলো {min} মিনিট পরে মনে করাও' : 'Snooze ALL {min} min',
+        'notifMarkAllBtn': isBangla ? 'সবগুলো খেয়েছি' : 'MARK ALL TAKEN',
+        'notifSnoozeAllFmt': isBangla ? 'সবগুলো {min} মি. পরে' : 'Snooze ALL {min}m',
+        'groupTitleFmt': isBangla ? '{n}টি ওষুধ খাওয়ার সময় হয়েছে' : 'Time for {n} medicines',
         'emptySchedule': isBangla ? 'ওষুধ যোগ করতে ট্যাপ করুন' : 'Tap to add your first medicine',
         'restDayRow': isBangla ? 'আজ কোনো ওষুধ নেই' : 'REST DAY — No medicine today',
       };
@@ -457,7 +526,11 @@ class AppL10n {
       ];
       return m[month - 1];
     }
-    return monthFull(month);
+    const m = <String>[
+      'জানু', 'ফেব্রু', 'মার্চ', 'এপ্রি', 'মে', 'জুন',
+      'জুলা', 'আগ', 'সেপ্টে', 'অক্টো', 'নভে', 'ডিসে',
+    ];
+    return m[month - 1];
   }
 
   String monthYear(int year, int month) => '${monthFull(month)} $year';

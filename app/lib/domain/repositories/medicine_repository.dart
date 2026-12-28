@@ -28,6 +28,23 @@ abstract class MedicineRepository {
   Future<void> upsertLog(DoseLog log);
   Future<void> upsertLogsBatch(List<DoseLog> logs);
 
+  /// Atomically upserts [log] and applies any pharmacy `stock_on_hand` delta in one transaction.
+  Future<DoseLog?> recordDoseWithStock({
+    required DoseLog log,
+    required double resolvedUnits,
+    required bool adjustStock,
+    required int nowMs,
+  });
+
+  /// Migrates historical `dose_logs` and `day_overrides` keyed to changed dose times in place.
+  /// When [startDate] / [endDate] are provided, only rows inside that inclusive date range are migrated.
+  Future<int> migrateSlotTimeHistory({
+    required String medicineId,
+    required Map<String, String> oldToNewTimeIso,
+    DateKey? startDate,
+    DateKey? endDate,
+  });
+
   Future<bool> isNativeActionProcessed(String actionId);
   Future<void> markNativeActionsProcessed(
     List<String> actionIds,

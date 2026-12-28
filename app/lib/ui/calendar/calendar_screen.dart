@@ -88,45 +88,56 @@ class _CalendarScreenState extends State<CalendarScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           children: <Widget>[
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: <Widget>[
-                Expanded(
-                  child: Text(
-                    l10n.navCalendar,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
+                Text(
+                  l10n.navCalendar,
+                  style: Theme.of(context).textTheme.headlineMedium,
                 ),
-                if (!_isOnCurrentPeriod) ...<Widget>[
-                  TextButton.icon(
-                    onPressed: _jumpToToday,
-                    style: TextButton.styleFrom(
-                      backgroundColor: p.tealSoft,
-                      foregroundColor: p.tealDark,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    if (!_isOnCurrentPeriod)
+                      TextButton.icon(
+                        onPressed: _jumpToToday,
+                        style: TextButton.styleFrom(
+                          backgroundColor: p.tealSoft,
+                          foregroundColor: p.tealDark,
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        ),
+                        icon: const Icon(LucideIcons.calendarCheck, size: 17),
+                        label: Text(l10n.jumpToToday),
+                      ),
+                    SegmentedButton<bool>(
+                      segments: <ButtonSegment<bool>>[
+                        ButtonSegment<bool>(
+                          value: false,
+                          label: Text(l10n.viewMonth),
+                        ),
+                        ButtonSegment<bool>(
+                          value: true,
+                          label: Text(l10n.viewWeek),
+                        ),
+                      ],
+                      selected: <bool>{_weekMode},
+                      onSelectionChanged: (sel) =>
+                          setState(() => _weekMode = sel.first),
                     ),
-                    icon: const Icon(LucideIcons.calendarCheck, size: 17),
-                    label: Text(l10n.jumpToToday),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                SegmentedButton<bool>(
-                  segments: <ButtonSegment<bool>>[
-                    ButtonSegment<bool>(value: false, label: Text(l10n.viewMonth)),
-                    ButtonSegment<bool>(value: true, label: Text(l10n.viewWeek)),
                   ],
-                  selected: <bool>{_weekMode},
-                  onSelectionChanged: (sel) => setState(() => _weekMode = sel.first),
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
                 ),
               ],
             ),
             if (ctrl.activeMedicines.isNotEmpty) ...<Widget>[
               const SizedBox(height: 12),
               SizedBox(
-                height: 38,
+                height: 48,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
                   children: <Widget>[
@@ -231,37 +242,43 @@ class _FilterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppColors.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: selected ? dotColor.withValues(alpha: 0.16) : p.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? dotColor : p.border,
-            width: selected ? 1.5 : 1,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? dotColor.withValues(alpha: 0.16) : p.surface,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: selected ? dotColor : p.border,
+              width: selected ? 1.5 : 1,
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Container(
-              width: 9,
-              height: 9,
-              decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: selected ? p.ink : p.inkSecondary,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
               ),
-            ),
-          ],
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? p.ink : p.inkSecondary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -350,7 +367,8 @@ class _MonthCalendarCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           SizedBox(
-            height: 318,
+            height: 318 *
+                MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.45),
             child: PageView.builder(
               controller: pageController,
               onPageChanged: onPageChanged,
@@ -431,12 +449,18 @@ class _DayCell extends StatelessWidget {
         : dotColors.toList();
     final overflowCount = dotColors.length - visibleDots.length;
 
+    final semanticsLabel = '${summary.date.iso}, ${summary.status.name}, '
+        '${summary.takenCount}/${summary.totalCount}';
+
     return Opacity(
       opacity: inMonth ? 1.0 : 0.35,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
+      child: Semantics(
+        button: true,
+        label: semanticsLabel,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
           margin: const EdgeInsets.all(2),
           decoration: BoxDecoration(
             color: inMonth ? bg : Colors.transparent,
@@ -535,6 +559,7 @@ class _DayCell extends StatelessWidget {
           ),
         ),
       ),
+      ),
     );
   }
 }
@@ -606,7 +631,7 @@ class _WeekAgendaCard extends StatelessWidget {
                 child: Row(
                   children: <Widget>[
                     SizedBox(
-                      width: 66,
+                      width: 84,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
@@ -674,14 +699,18 @@ class _WeekAgendaCard extends StatelessWidget {
                                         ),
                                       ),
                                       const SizedBox(width: 5),
-                                      Text(
-                                        '${dose.time.format12h()} ${dose.medicine.name}${done ? ' ✓' : ''}',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: done
-                                              ? p.emeraldDark
-                                              : p.ink,
+                                      Flexible(
+                                        child: Text(
+                                          '${dose.time.format12h()} ${dose.medicine.name}${done ? ' ✓' : ''}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                            color: done
+                                                ? p.emeraldDark
+                                                : p.ink,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -692,7 +721,11 @@ class _WeekAgendaCard extends StatelessWidget {
                     ),
                     if (d.hasOverride)
                       Icon(
-                        LucideIcons.arrowLeftRight,
+                        d.doses.any((x) => x.isOverrideExtra)
+                            ? LucideIcons.circlePlus
+                            : (d.doses.any((x) => x.isShiftedIn)
+                                ? LucideIcons.arrowLeftRight
+                                : LucideIcons.calendarX),
                         size: 16,
                         color: p.indigo,
                       ),

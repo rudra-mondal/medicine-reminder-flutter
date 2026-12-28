@@ -6,6 +6,6 @@ import android.content.Context
 
 class TodayTomorrowWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        WidgetRenderer.refreshAll(context)
+        WidgetRenderer.refreshTodayScheduleIds(context, appWidgetManager, appWidgetIds)
     }
 }

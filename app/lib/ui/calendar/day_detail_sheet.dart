@@ -169,6 +169,18 @@ class _DayDetailSheetBody extends StatelessWidget {
                     ),
                     onShiftDose: () => _openShiftDialog(context, dose),
                     onSkipJustThisDay: () async {
+                      final ok = await showConfirmDialog(
+                        context,
+                        title: l10n.isBangla
+                            ? 'এই দিনটি বাদ দেবেন?'
+                            : 'Skip just this day?',
+                        message: l10n.isBangla
+                            ? '${l10n.shortDateWithDay(date)} তারিখে ${dose.medicine.name} বাদ থাকবে। নিয়মিত নিয়ম আগের মতোই থাকবে।'
+                            : '${dose.medicine.name} will be skipped on ${l10n.shortDateWithDay(date)}. Your repeating schedule stays unchanged.',
+                        confirmLabel: l10n.skipThisDay,
+                        cancelLabel: l10n.cancel,
+                      );
+                      if (!ok) return;
                       await controller.addSkipDayOverride(
                         medicineId: dose.medicine.id,
                         date: date,
@@ -177,6 +189,15 @@ class _DayDetailSheetBody extends StatelessWidget {
                             ? 'শুধু এই তারিখের জন্য বাদ'
                             : 'Skipped just for this date',
                       );
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(
+                          SnackBar(
+                            duration: const Duration(seconds: 2),
+                            content: Text(l10n.toastSkipped(dose.medicine.name)),
+                          ),
+                        );
                     },
                   ),
                   const SizedBox(height: 10),
@@ -256,11 +277,13 @@ class _DayDetailSheetBody extends StatelessWidget {
   String _describeOverride(DayOverride ov) {
     final l10n = controller.l10n;
     final bn = l10n.isBangla;
-    final medName = controller.allMedicines
+    final med = controller.allMedicines
             .where((m) => m.id == ov.medicineId)
-            .firstOrNull
-            ?.name ??
-        (bn ? 'ওষুধ' : 'Medicine');
+            .firstOrNull;
+    final medName = med?.name ?? l10n.defaultMedName;
+    final unitSuffix = ov.unitsAmount != null && med != null
+        ? ' • ${formatUnitAmount(ov.unitsAmount!)} ${l10n.unitLabel(med.effectiveUnitType)}'
+        : (ov.unitsAmount != null ? ' • ${formatUnitAmount(ov.unitsAmount!)}' : '');
     return switch (ov.overrideType) {
       DayOverrideType.skipDay => ov.timeKey == null
           ? (bn ? '$medName সারাদিন বাদ' : '$medName skipped all day')
@@ -268,8 +291,8 @@ class _DayDetailSheetBody extends StatelessWidget {
               ? '$medName (${ov.timeKey!.format12h()}) বাদ'
               : '$medName (${ov.timeKey!.format12h()}) skipped'),
       DayOverrideType.extraDose => bn
-          ? 'বাড়তি ওষুধ: $medName (${ov.timeKey?.format12h() ?? ''}${ov.unitsAmount != null ? ' • ${formatUnitAmount(ov.unitsAmount!)}টি' : ''})'
-          : 'Extra dose: $medName at ${ov.timeKey?.format12h() ?? ''}${ov.unitsAmount != null ? ' (${formatUnitAmount(ov.unitsAmount!)})' : ''}',
+          ? 'বাড়তি ওষুধ: $medName (${ov.timeKey?.format12h() ?? ''}$unitSuffix)'
+          : 'Extra dose: $medName at ${ov.timeKey?.format12h() ?? ''}$unitSuffix',
       DayOverrideType.shiftOut => bn
           ? '${ov.linkedDate != null ? '${l10n.shortDateWithDay(ov.linkedDate!)} এ ' : ''}$medName সরানো হয়েছে'
           : 'Moved $medName out to ${ov.linkedDate != null ? l10n.shortDateWithDay(ov.linkedDate!) : 'another day'}',
@@ -287,9 +310,9 @@ class _DayDetailSheetBody extends StatelessWidget {
             orElse: () => meds.first,
           )
         : meds.first;
-    var selectedTime = selectedMed.doseTimes.first;
+    var selectedTime = selectedMed.effectiveSlots.first.time;
     var selectedUnits = selectedMed.unitsPerDose;
-    final step = (selectedUnits * 2).round() % 2 == 1 ? 0.5 : 1.0;
+    const step = 0.5;
 
     final l10n = controller.l10n;
     final bn = l10n.isBangla;
@@ -333,7 +356,7 @@ class _DayDetailSheetBody extends StatelessWidget {
                     if (v != null) {
                       setState(() {
                         selectedMed = v;
-                        selectedTime = v.doseTimes.first;
+                        selectedTime = v.effectiveSlots.first.time;
                         selectedUnits = v.unitsPerDose;
                       });
                     }
@@ -401,7 +424,7 @@ class _DayDetailSheetBody extends StatelessWidget {
                         minute: selectedTime.minute,
                       ),
                     );
-                    if (picked != null) {
+                    if (picked != null && ctx.mounted) {
                       setState(
                         () => selectedTime = TimeOfDayKey(picked.hour, picked.minute),
                       );
@@ -465,6 +488,7 @@ class _DayDetailSheetBody extends StatelessWidget {
       fromTime: dose.time,
       toDate: toKey,
       toTime: dose.time,
+      unitsAmount: dose.effectiveUnits,
       note: l10n.isBangla
           ? '${l10n.shortDateWithDay(date)} থেকে সরানো হয়েছে'
           : 'Shifted from ${date.iso}',
@@ -583,9 +607,10 @@ class _CalendarDoseRow extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: onMarkTaken,
                   style: FilledButton.styleFrom(
-                    backgroundColor: isDark ? const Color(0xFF059669) : p.emerald,
+                    backgroundColor:
+                        isDark ? const Color(0xFF047857) : AppColors.emeraldDark,
                     foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 40),
+                    minimumSize: const Size(0, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                   icon: const Icon(LucideIcons.check, size: 17),
@@ -594,35 +619,36 @@ class _CalendarDoseRow extends StatelessWidget {
               if (!isFuture && dose.isTaken)
                 OutlinedButton.icon(
                   onPressed: onUndo,
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                   icon: const Icon(LucideIcons.x, size: 16),
                   label: Text(l10n.notTaken),
                 ),
               if (!isFuture && dose.isSkipped)
                 OutlinedButton.icon(
                   onPressed: onUndo,
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                   icon: const Icon(LucideIcons.undo2, size: 16),
                   label: Text(l10n.undo),
                 ),
               if (!isFuture && !dose.isSkipped && !dose.isTaken)
-                SizedBox(
-                  width: 140,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 140, maxWidth: 220),
                   child: HoldToSkipButton(
                     label: l10n.holdToSkip,
+                    shortTapHint: l10n.holdToSkipHint,
                     onCompleted: onSkip,
                   ),
                 ),
               OutlinedButton.icon(
                 onPressed: onShiftDose,
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                 icon: const Icon(LucideIcons.arrowRightLeft, size: 16),
                 label: Text(l10n.moveDay),
               ),
               if (isFuture)
                 OutlinedButton(
                   onPressed: onSkipJustThisDay,
-                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 48)),
                   child: Text(l10n.skipThisDay),
                 ),
             ],

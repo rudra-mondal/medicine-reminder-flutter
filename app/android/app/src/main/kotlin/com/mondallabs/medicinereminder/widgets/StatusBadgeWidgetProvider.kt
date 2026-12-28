@@ -6,6 +6,6 @@ import android.content.Context
 
 class StatusBadgeWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        WidgetRenderer.refreshAll(context)
+        WidgetRenderer.refreshBadgeIds(context, appWidgetManager, appWidgetIds)
     }
 }

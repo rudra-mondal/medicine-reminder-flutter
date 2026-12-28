@@ -2,6 +2,7 @@ import '../../core/ids/id_generator.dart';
 import '../models/dose_log.dart';
 import '../models/medicine.dart';
 import '../models/pending_action.dart';
+import 'schedule_engine.dart';
 
 class ReconciliationResult {
   const ReconciliationResult({
@@ -76,6 +77,16 @@ abstract final class ActionReconciler {
         continue;
       }
 
+      double? resolvedUnits;
+      if (action.status == DoseLogStatus.taken) {
+        final slots = ScheduleEngine.slotsForDate(med, action.scheduledDate);
+        final match = slots
+            .where((s) => s.time == action.scheduledTime)
+            .firstOrNull;
+        resolvedUnits = match?.units ??
+            (med.unitsPerDose > 0 ? med.unitsPerDose : 1.0);
+      }
+
       final updated = current != null
           ? current.copyWith(
               status: action.status,
@@ -83,6 +94,7 @@ abstract final class ActionReconciler {
               snoozeUntilMs:
                   action.status == DoseLogStatus.snoozed ? action.snoozeUntilMs : null,
               clearSnooze: action.status != DoseLogStatus.snoozed,
+              unitsTaken: resolvedUnits ?? current.unitsTaken,
               source: action.source,
               clientActionId: action.actionId,
               revision: current.revision + 1,
@@ -96,6 +108,7 @@ abstract final class ActionReconciler {
               actionAtMs: action.timestampMs,
               snoozeUntilMs:
                   action.status == DoseLogStatus.snoozed ? action.snoozeUntilMs : null,
+              unitsTaken: resolvedUnits,
               source: action.source,
               clientActionId: action.actionId,
               revision: 1,

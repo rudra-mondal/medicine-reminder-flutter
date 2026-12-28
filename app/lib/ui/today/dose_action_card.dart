@@ -8,8 +8,8 @@ import '../../state/app_controller.dart';
 import '../common/pill_badge.dart';
 
 /// Clean single-dose card: single-tap Taken -> toggles to "Not taken" (no Undo on Taken),
-/// Hold-to-skip (1.2s + haptic), and keeps Undo on Skipped cards.
-class DoseActionCard extends StatelessWidget {
+/// Hold-to-skip (1.2s + haptic + short-tap hint), per-card in-flight lock, and keeps Undo on Skipped.
+class DoseActionCard extends StatefulWidget {
   const DoseActionCard({
     super.key,
     required this.dose,
@@ -23,17 +23,39 @@ class DoseActionCard extends StatelessWidget {
 
   final ScheduledDoseInstance dose;
   final AppController controller;
-  final VoidCallback onMarkTaken;
-  final VoidCallback onUnmark;
-  final VoidCallback onSnooze;
-  final VoidCallback onSkip;
-  final VoidCallback onUndo;
+  final Future<void> Function() onMarkTaken;
+  final Future<void> Function() onUnmark;
+  final Future<void> Function() onSnooze;
+  final Future<void> Function() onSkip;
+  final Future<void> Function() onUndo;
+
+  @override
+  State<DoseActionCard> createState() => _DoseActionCardState();
+}
+
+class _DoseActionCardState extends State<DoseActionCard> {
+  bool _acting = false;
+
+  Future<void> _runGuarded(Future<void> Function() action) async {
+    if (_acting) return;
+    setState(() => _acting = true);
+    try {
+      await action();
+    } finally {
+      if (mounted) setState(() => _acting = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final dose = widget.dose;
+    final controller = widget.controller;
     final p = AppColors.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final l10n = controller.l10n;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final stackActions = textScale >= 1.25;
+
     final (badgeBg, badgeFg, badgeText) = switch (dose.state) {
       DoseState.taken => (
           p.emeraldSoft,
@@ -99,9 +121,7 @@ class DoseActionCard extends StatelessWidget {
                             decoration: dose.isTaken
                                 ? TextDecoration.lineThrough
                                 : null,
-                            color: dose.isTaken
-                                ? p.inkMuted
-                                : p.ink,
+                            color: dose.isTaken ? p.inkMuted : p.ink,
                           ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -244,7 +264,7 @@ class DoseActionCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
-                onPressed: onUnmark,
+                onPressed: _acting ? null : () => _runGuarded(widget.onUnmark),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size.fromHeight(54),
                 ),
@@ -256,7 +276,10 @@ class DoseActionCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: OutlinedButton.icon(
-                onPressed: onUndo,
+                onPressed: _acting ? null : () => _runGuarded(widget.onUndo),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                ),
                 icon: const Icon(LucideIcons.undo2, size: 18),
                 label: Text(l10n.undo),
               ),
@@ -266,9 +289,10 @@ class DoseActionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 FilledButton.icon(
-                  onPressed: onMarkTaken,
+                  onPressed: _acting ? null : () => _runGuarded(widget.onMarkTaken),
                   style: FilledButton.styleFrom(
-                    backgroundColor: isDark ? const Color(0xFF059669) : p.emerald,
+                    backgroundColor:
+                        isDark ? const Color(0xFF047857) : AppColors.emeraldDark,
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(54),
                   ),
@@ -276,31 +300,57 @@ class DoseActionCard extends StatelessWidget {
                   label: Text(l10n.markTaken),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: <Widget>[
-                    if (dose.reminderEnabled) ...<Widget>[
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: onSnooze,
-                          icon: const Icon(LucideIcons.timer, size: 18),
-                          label: Text(
-                            l10n.snoozeMinutes(
-                                dose.medicine.alertPolicy.snoozeMinutes),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                if (stackActions) ...<Widget>[
+                  if (dose.reminderEnabled) ...<Widget>[
+                    OutlinedButton.icon(
+                      onPressed: _acting ? null : () => _runGuarded(widget.onSnooze),
+                      icon: const Icon(LucideIcons.timer, size: 18),
+                      label: Text(
+                        l10n.snoozeMinutes(
+                          dose.medicine.alertPolicy.snoozeMinutes,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                    ],
-                    Expanded(
-                      child: HoldToSkipButton(
-                        label: l10n.holdToSkip,
-                        onCompleted: onSkip,
-                      ),
                     ),
+                    const SizedBox(height: 8),
                   ],
-                ),
+                  HoldToSkipButton(
+                    label: l10n.holdToSkip,
+                    shortTapHint: l10n.holdToSkipHint,
+                    onCompleted: () {
+                      if (!_acting) _runGuarded(widget.onSkip);
+                    },
+                  ),
+                ] else
+                  Row(
+                    children: <Widget>[
+                      if (dose.reminderEnabled) ...<Widget>[
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed:
+                                _acting ? null : () => _runGuarded(widget.onSnooze),
+                            icon: const Icon(LucideIcons.timer, size: 18),
+                            label: Text(
+                              l10n.snoozeMinutes(
+                                dose.medicine.alertPolicy.snoozeMinutes,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: HoldToSkipButton(
+                          label: l10n.holdToSkip,
+                          shortTapHint: l10n.holdToSkipHint,
+                          onCompleted: () {
+                            if (!_acting) _runGuarded(widget.onSkip);
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
         ],

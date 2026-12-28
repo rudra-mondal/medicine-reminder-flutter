@@ -111,18 +111,36 @@ CREATE TABLE IF NOT EXISTS processed_native_actions (
   ];
 
   static Future<void> migrateV1ToV2(dynamic db) async {
-    await db.execute(
-      "ALTER TABLE medicines ADD COLUMN end_mode TEXT NOT NULL DEFAULT 'never' CHECK (end_mode IN ('never','date','quantity'));",
-    );
-    await db.execute(
-      'ALTER TABLE medicines ADD COLUMN total_quantity REAL CHECK (total_quantity IS NULL OR total_quantity > 0);',
-    );
-    await db.execute(
-      'ALTER TABLE medicines ADD COLUMN units_per_dose REAL NOT NULL DEFAULT 1.0 CHECK (units_per_dose > 0);',
-    );
-    await db.execute(
-      'ALTER TABLE day_overrides ADD COLUMN units_amount REAL CHECK (units_amount IS NULL OR units_amount > 0);',
-    );
+    final medCols = await db.rawQuery('PRAGMA table_info(medicines);') as List<Object?>;
+    bool hasMedCol(String name) =>
+        medCols.any((Object? r) => r is Map && r['name'] == name);
+    if (!hasMedCol('end_mode')) {
+      await db.execute(
+        "ALTER TABLE medicines ADD COLUMN end_mode TEXT NOT NULL DEFAULT 'never' CHECK (end_mode IN ('never','date','quantity'));",
+      );
+    }
+    if (!hasMedCol('total_quantity')) {
+      await db.execute(
+        'ALTER TABLE medicines ADD COLUMN total_quantity REAL CHECK (total_quantity IS NULL OR total_quantity > 0);',
+      );
+    }
+    if (!hasMedCol('units_per_dose')) {
+      await db.execute(
+        'ALTER TABLE medicines ADD COLUMN units_per_dose REAL NOT NULL DEFAULT 1.0 CHECK (units_per_dose > 0);',
+      );
+    }
+    final ovTables = await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'day_overrides';",
+    ) as List<Object?>;
+    if (ovTables.isNotEmpty) {
+      final ovCols =
+          await db.rawQuery('PRAGMA table_info(day_overrides);') as List<Object?>;
+      if (!ovCols.any((Object? r) => r is Map && r['name'] == 'units_amount')) {
+        await db.execute(
+          'ALTER TABLE day_overrides ADD COLUMN units_amount REAL CHECK (units_amount IS NULL OR units_amount > 0);',
+        );
+      }
+    }
     await db.execute(
       "UPDATE medicines SET end_mode = 'date' WHERE end_date IS NOT NULL;",
     );
@@ -134,6 +152,15 @@ CREATE TABLE IF NOT EXISTS processed_native_actions (
   /// in `onConfigure` (outside sqflite's upgrade transaction) so dropping old `medicines`
   /// does NOT cascade-delete `dose_logs` or `day_overrides`, then re-enable in `onOpen`.
   static Future<void> migrateV2ToV3(dynamic db) async {
+    final fkRows = await db.rawQuery('PRAGMA foreign_keys;') as List<Object?>;
+    final fkVal = fkRows.isNotEmpty && fkRows.first is Map
+        ? (fkRows.first as Map).values.first
+        : null;
+    if (fkVal == 1 || fkVal == true) {
+      throw StateError(
+        'Refusing to rebuild medicines table while PRAGMA foreign_keys is ON (would cascade-delete history).',
+      );
+    }
     await db.execute('DROP TABLE IF EXISTS medicines_v3;');
     await db.execute(
       createMedicines.replaceFirst('CREATE TABLE IF NOT EXISTS medicines', 'CREATE TABLE medicines_v3'),

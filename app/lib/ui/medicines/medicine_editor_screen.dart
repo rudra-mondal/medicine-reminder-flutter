@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -7,9 +8,11 @@ import '../../core/security/input_validator.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/date_key.dart';
 import '../../core/time/time_of_day_key.dart';
+import '../../data/media/photo_store.dart';
 import '../../domain/engine/schedule_engine.dart';
 import '../../domain/models/medicine.dart';
 import '../../state/app_controller.dart';
+import '../common/brand_mark.dart';
 import '../common/pill_badge.dart';
 
 /// Calm 5-step guided journey for adding or editing a medicine (elder-friendly, zero presets).
@@ -47,8 +50,15 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
   late int _createdAtMs;
   late PillShape _pillShape;
   late UnitType _unitType;
+  bool _unitTypeCustomized = false;
   late int _colorHex;
   String? _photoRelPath;
+  bool _dirty = false;
+  Timer? _previewDebounce;
+  final List<DoseSlotConfig> _extraLegacySlots = <DoseSlotConfig>[];
+  final Map<int, Map<Bela, DoseSlotConfig>> _phaseSlotCache =
+      <int, Map<Bela, DoseSlotConfig>>{};
+  int _taperChipRev = 0;
   late final TextEditingController _nameCtrl;
   late final TextEditingController _notesCtrl;
 
@@ -103,6 +113,18 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     Bela.noon: '',
     Bela.night: '',
   };
+  late final Map<Bela, TextEditingController> _belaMealCustomCtrls =
+      <Bela, TextEditingController>{
+    Bela.morning: TextEditingController(),
+    Bela.noon: TextEditingController(),
+    Bela.night: TextEditingController(),
+  };
+  late final Map<Bela, TextEditingController> _belaInstructionCtrls =
+      <Bela, TextEditingController>{
+    Bela.morning: TextEditingController(),
+    Bela.noon: TextEditingController(),
+    Bela.night: TextEditingController(),
+  };
 
   // Step 5 — Alarm times (optional!) & optional stock/doctor metadata
   final Map<Bela, bool> _belaReminderOn = <Bela, bool>{
@@ -136,6 +158,8 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     _createdAtMs = base?.createdAtMs ?? widget.controller.clock.nowMs();
     _pillShape = base?.pillShape ?? PillShape.tablet;
     _unitType = base?.effectiveUnitType ?? UnitType.defaultForShape(_pillShape);
+    _unitTypeCustomized = base != null &&
+        base.effectiveUnitType != UnitType.defaultForShape(_pillShape);
     _colorHex = base?.colorHex ?? AppColors.medicinePalette.first;
     _photoRelPath = base?.photoRelPath;
     _nameCtrl = TextEditingController(text: base?.name ?? '');
@@ -194,13 +218,21 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     if (base != null) {
       _selectedBela.updateAll((_, _) => false);
       final slots = base.effectiveSlots;
+      final seenBelas = <Bela>{};
       for (final s in slots) {
         final b = s.bela == Bela.custom ? Bela.inferFromTime(s.time) : s.bela;
+        if (!seenBelas.add(b)) {
+          // Preserve legacy extra same-bela slots instead of silently dropping them.
+          _extraLegacySlots.add(s);
+          continue;
+        }
         _selectedBela[b] = true;
         _belaUnits[b] = s.units;
         _belaMeal[b] = s.mealTiming.coerceForBela(b);
         _belaMealCustom[b] = s.mealTimingCustom;
+        _belaMealCustomCtrls[b]!.text = s.mealTimingCustom;
         _belaInstruction[b] = s.instruction;
+        _belaInstructionCtrls[b]!.text = s.instruction;
         _belaReminderOn[b] = s.reminderEnabled;
         _belaAlarmTime[b] = s.time;
       }
@@ -248,12 +280,19 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
 
   @override
   void dispose() {
+    _previewDebounce?.cancel();
     _nameCtrl.dispose();
     _notesCtrl.dispose();
     _durationDaysCtrl.dispose();
     _totalQtyCtrl.dispose();
     _sharedCustomMealCtrl.dispose();
     _sharedInstructionCtrl.dispose();
+    for (final c in _belaMealCustomCtrls.values) {
+      c.dispose();
+    }
+    for (final c in _belaInstructionCtrls.values) {
+      c.dispose();
+    }
     _stockOnHandCtrl.dispose();
     _stockLowCtrl.dispose();
     _doctorCtrl.dispose();
@@ -261,23 +300,48 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     super.dispose();
   }
 
+  void _markDirty() {
+    _dirty = true;
+  }
+
+  void _schedulePreviewRebuild() {
+    _markDirty();
+    _previewDebounce?.cancel();
+    _previewDebounce = Timer(const Duration(milliseconds: 160), () {
+      if (mounted) setState(() {});
+    });
+  }
+
+  static String _normalizeDigits(String raw) => raw
+      .trim()
+      .replaceAll('০', '0')
+      .replaceAll('১', '1')
+      .replaceAll('২', '2')
+      .replaceAll('৩', '3')
+      .replaceAll('৪', '4')
+      .replaceAll('৫', '5')
+      .replaceAll('৬', '6')
+      .replaceAll('৭', '7')
+      .replaceAll('৮', '8')
+      .replaceAll('৯', '9');
+
   List<Bela> get _activeBelas =>
       <Bela>[Bela.morning, Bela.noon, Bela.night]
           .where((b) => _selectedBela[b] == true)
           .toList();
 
   double? get _parsedTotalQty {
-    final v = double.tryParse(_totalQtyCtrl.text.trim());
+    final v = double.tryParse(_normalizeDigits(_totalQtyCtrl.text));
     return (v != null && v.isFinite && v > 0) ? v : null;
   }
 
   int? get _parsedDurationDays {
-    final v = int.tryParse(_durationDaysCtrl.text.trim());
+    final v = int.tryParse(_normalizeDigits(_durationDaysCtrl.text));
     return (v != null && v >= 1 && v <= 1825) ? v : null;
   }
 
   double? _parseNonNegDouble(String raw) {
-    final v = double.tryParse(raw.trim());
+    final v = double.tryParse(_normalizeDigits(raw));
     return (v != null && v.isFinite && v >= 0) ? v : null;
   }
 
@@ -317,16 +381,16 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
         ),
       );
     }
+    list.addAll(_extraLegacySlots);
     return DoseSlotConfig.normalize(list);
   }
 
   Medicine _buildPreviewMedicine() {
     final slots = _buildSlots();
-    final l10n = widget.controller.l10n;
     final primarySlot = slots.first;
-    final autoDosage =
-        '${formatUnitAmount(primarySlot.units)} ${l10n.unitLabel(_unitType)}';
     final effectiveMode = _useTaperPhases ? CourseEndMode.never : _endMode;
+    final keepStock =
+        _trackStock && effectiveMode != CourseEndMode.quantity && !_useTaperPhases;
 
     return Medicine(
       id: _id,
@@ -334,7 +398,8 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
         _nameCtrl.text,
         maxLength: InputValidator.maxNameLength,
       ),
-      dosageLabel: autoDosage,
+      // Keep canonical dosageLabel empty so UI/widgets always format dynamically in active locale.
+      dosageLabel: '',
       unitType: _unitType,
       mealTiming: primarySlot.mealTiming,
       mealTimingCustom: primarySlot.mealTimingCustom,
@@ -371,11 +436,29 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
       pausedFrom: widget.initialMedicine?.pausedFrom,
       doseTimes: slots.map((s) => s.time).toList(),
       doseSlots: slots,
-      phases: _useTaperPhases ? _phases : null,
+      phases: _useTaperPhases
+          ? _phases
+              .map(
+                (ph) => SchedulePhase(
+                  durationDays: ph.durationDays,
+                  recurrenceType: ph.recurrenceType,
+                  intervalDays: ph.intervalDays,
+                  weekdaysMask: ph.weekdaysMask,
+                  slots: ph.slots
+                      .map(
+                        (s) => s.copyWith(
+                          mealTiming: s.mealTiming.coerceForBela(s.bela),
+                        ),
+                      )
+                      .toList(),
+                ),
+              )
+              .toList()
+          : null,
       stockOnHand:
-          _trackStock ? _parseNonNegDouble(_stockOnHandCtrl.text) : null,
+          keepStock ? _parseNonNegDouble(_stockOnHandCtrl.text) : null,
       stockLowThreshold:
-          _trackStock ? _parseNonNegDouble(_stockLowCtrl.text) : null,
+          keepStock ? _parseNonNegDouble(_stockLowCtrl.text) : null,
       prescribedBy: InputValidator.sanitizeText(_doctorCtrl.text, maxLength: 60),
       conditionTag:
           InputValidator.sanitizeText(_conditionCtrl.text, maxLength: 40),
@@ -428,10 +511,39 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
         }
         return null;
       case 2:
-        if (_activeBelas.isEmpty) {
+        if (!_useTaperPhases && _activeBelas.isEmpty) {
           return bn
               ? 'অন্তত একটি বেলা (সকাল / দুপুর / রাত) বেছে নিন।'
               : 'Pick at least one time of day (Morning, Noon, or Night).';
+        }
+        return null;
+      case 4:
+        // C5: Block duplicate alarm times across active belas or taper phase slots.
+        if (_useTaperPhases) {
+          for (final ph in _phases) {
+            final seen = <TimeOfDayKey>{};
+            for (final s in ph.slots) {
+              if (!seen.add(s.time)) {
+                return widget.controller.l10n.duplicateAlarmTime;
+              }
+            }
+          }
+        } else {
+          final seen = <TimeOfDayKey>{};
+          for (final b in _activeBelas) {
+            final t = _belaAlarmTime[b] ?? b.defaultAlarmTime;
+            if (!seen.add(t)) {
+              return widget.controller.l10n.duplicateAlarmTime;
+            }
+          }
+          if (_trackStock && _endMode != CourseEndMode.quantity) {
+            if (_parseNonNegDouble(_stockOnHandCtrl.text) == null ||
+                _parseNonNegDouble(_stockLowCtrl.text) == null) {
+              return bn
+                  ? 'স্টকের সঠিক সংখ্যা লিখুন।'
+                  : 'Enter valid stock numbers (0 or higher).';
+            }
+          }
         }
         return null;
       default:
@@ -453,9 +565,27 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
       _showError(err);
       return;
     }
+    if (_step == 1 && _useTaperPhases) {
+      // Skip Steps 3-4 when multi-step taper defines per-phase slots directly in Step 2.
+      setState(() => _step = 4);
+      return;
+    }
     if (_step < _totalSteps - 1) {
       setState(() => _step++);
     }
+  }
+
+  Future<bool> _confirmDiscard() async {
+    if (!_dirty) return true;
+    final l10n = widget.controller.l10n;
+    return showConfirmDialog(
+      context,
+      title: l10n.discardTitle,
+      message: l10n.discardMessage,
+      confirmLabel: l10n.discard,
+      cancelLabel: l10n.keepEditing,
+      destructive: true,
+    );
   }
 
   @override
@@ -468,7 +598,14 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
         ? const <String>['ধরন ও নাম', 'দিন ও মেয়াদ', 'কোন বেলা', 'নিয়ম', 'অ্যালার্ম']
         : const <String>['Type', 'Days', 'Time of Day', 'How to Take', 'Alarms'];
 
-    return Scaffold(
+    return PopScope(
+      canPop: !_dirty,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final ok = await _confirmDiscard();
+        if (ok && context.mounted) Navigator.of(context).pop();
+      },
+      child: Scaffold(
       appBar: AppBar(
         title: Text(widget.isNew ? l10n.addMedicine : l10n.editMedicine),
         actions: <Widget>[
@@ -492,21 +629,30 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   children: List<Widget>.generate(_totalSteps, (i) {
                     final active = i == _step;
                     final done = i < _step;
+                    final disabledInTaper = _useTaperPhases && (i == 2 || i == 3);
                     return Expanded(
-                      child: GestureDetector(
+                      child: InkWell(
                         onTap: () {
+                          if (disabledInTaper) return;
                           if (!widget.isNew || i <= _step) {
                             setState(() => _step = i);
                           }
                         },
+                        borderRadius: BorderRadius.circular(8),
                         child: Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: active
-                                ? p.teal
-                                : (done ? p.emerald : p.surfaceMuted),
-                            borderRadius: BorderRadius.circular(6),
+                          height: 48,
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                          child: Container(
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: disabledInTaper
+                                  ? p.border
+                                  : (active
+                                      ? p.teal
+                                      : (done ? p.emerald : p.surfaceMuted)),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
                           ),
                         ),
                       ),
@@ -549,7 +695,13 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
             children: <Widget>[
               if (_step > 0) ...<Widget>[
                 OutlinedButton.icon(
-                  onPressed: () => setState(() => _step--),
+                  onPressed: () => setState(() {
+                    if (_step == 4 && _useTaperPhases) {
+                      _step = 1;
+                    } else {
+                      _step--;
+                    }
+                  }),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 52),
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -585,6 +737,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -607,8 +760,11 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
             final selected = _pillShape == s;
             return InkWell(
               onTap: () => setState(() {
+                _markDirty();
                 _pillShape = s;
-                _unitType = UnitType.defaultForShape(s);
+                if (!_unitTypeCustomized) {
+                  _unitType = UnitType.defaultForShape(s);
+                }
               }),
               borderRadius: BorderRadius.circular(18),
               child: Container(
@@ -673,10 +829,12 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                             color: p.teal,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             LucideIcons.camera,
                             size: 13,
-                            color: Colors.white,
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? BrandColors.navy
+                                : Colors.white,
                           ),
                         ),
                       ),
@@ -688,6 +846,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   child: TextField(
                     controller: _nameCtrl,
                     textCapitalization: TextCapitalization.words,
+                    onChanged: (_) => _markDirty(),
                     decoration: InputDecoration(
                       labelText: bn ? 'ওষুধের নাম *' : 'Medicine name *',
                       hintText: bn ? 'যেমন: ভিটামিন D' : 'e.g., Vitamin D',
@@ -712,21 +871,36 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
             ),
             const SizedBox(height: 8),
             Wrap(
-              spacing: 10,
-              runSpacing: 8,
+              spacing: 4,
+              runSpacing: 4,
               children: AppColors.medicinePalette.map((hex) {
                 final selected = _colorHex == hex;
-                return GestureDetector(
-                  onTap: () => setState(() => _colorHex = hex),
-                  child: Container(
-                    width: 30,
-                    height: 30,
-                    decoration: BoxDecoration(
-                      color: Color(hex),
-                      shape: BoxShape.circle,
-                      border: selected
-                          ? Border.all(color: p.ink, width: 2.5)
-                          : null,
+                return Semantics(
+                  button: true,
+                  selected: selected,
+                  label: 'Color ${hex.toRadixString(16)}',
+                  child: InkWell(
+                    onTap: () => setState(() {
+                      _markDirty();
+                      _colorHex = hex;
+                    }),
+                    customBorder: const CircleBorder(),
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: Color(hex),
+                            shape: BoxShape.circle,
+                            border: selected
+                                ? Border.all(color: p.ink, width: 2.5)
+                                : null,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 );
@@ -1110,7 +1284,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                     labelText: bn ? 'মোট কত দিন?' : 'Number of days',
                     hintText: '14',
                   ),
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) => _schedulePreviewRebuild(),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -1168,7 +1342,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                         : 'Total ${l10n.unitLabel(_unitType)} to finish',
                     hintText: '10',
                   ),
-                  onChanged: (_) => setState(() {}),
+                  onChanged: (_) => _schedulePreviewRebuild(),
                 ),
                 const SizedBox(height: 8),
                 _PreviewHint(
@@ -1229,7 +1403,8 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
         ),
         const SizedBox(height: 8),
         SizedBox(
-          height: 66,
+          height: 66 *
+              MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.45),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: previewDays.length,
@@ -1288,6 +1463,49 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
 
   List<Widget> _buildTaperPhaseCards(AppPalette p, bool bn) {
     final l10n = widget.controller.l10n;
+    final isOral = _pillShape.isOral;
+    final suggestions = l10n.instructionsForShape(_pillShape);
+
+    void updateSlot(
+      int phaseIdx,
+      Bela bela,
+      DoseSlotConfig Function(DoseSlotConfig s) transform,
+    ) {
+      setState(() {
+        _markDirty();
+        final ph = _phases[phaseIdx];
+        final updated = ph.slots
+            .map((s) => s.bela == bela ? transform(s) : s)
+            .toList();
+        _phases[phaseIdx] = SchedulePhase(
+          durationDays: ph.durationDays,
+          recurrenceType: ph.recurrenceType,
+          intervalDays: ph.intervalDays,
+          weekdaysMask: ph.weekdaysMask,
+          slots: updated,
+        );
+      });
+    }
+
+    void mutateSlotSilent(
+      int phaseIdx,
+      Bela bela,
+      DoseSlotConfig Function(DoseSlotConfig s) transform,
+    ) {
+      _markDirty();
+      final ph = _phases[phaseIdx];
+      final updated = ph.slots
+          .map((s) => s.bela == bela ? transform(s) : s)
+          .toList();
+      _phases[phaseIdx] = SchedulePhase(
+        durationDays: ph.durationDays,
+        recurrenceType: ph.recurrenceType,
+        intervalDays: ph.intervalDays,
+        weekdaysMask: ph.weekdaysMask,
+        slots: updated,
+      );
+    }
+
     return <Widget>[
       for (var i = 0; i < _phases.length; i++) ...<Widget>[
         const SizedBox(height: 10),
@@ -1311,7 +1529,21 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   ),
                   if (_phases.length > 1)
                     IconButton(
-                      onPressed: () => setState(() => _phases.removeAt(i)),
+                      onPressed: () => setState(() {
+                        _markDirty();
+                        _phases.removeAt(i);
+                        final rebuilt = <int, Map<Bela, DoseSlotConfig>>{};
+                        _phaseSlotCache.forEach((k, v) {
+                          if (k < i) {
+                            rebuilt[k] = v;
+                          } else if (k > i) {
+                            rebuilt[k - 1] = v;
+                          }
+                        });
+                        _phaseSlotCache
+                          ..clear()
+                          ..addAll(rebuilt);
+                      }),
                       icon: Icon(LucideIcons.trash2, color: p.red, size: 20),
                     ),
                 ],
@@ -1322,6 +1554,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                 min: 1,
                 max: 180,
                 onChanged: (v) => setState(() {
+                  _markDirty();
                   _phases[i] = SchedulePhase(
                     durationDays: v,
                     recurrenceType: _phases[i].recurrenceType,
@@ -1335,22 +1568,38 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
               Wrap(
                 spacing: 8,
                 children: <Bela>[Bela.morning, Bela.noon, Bela.night].map((b) {
-                  final has = _phases[i].slots.any((s) => s.bela == b);
+                  final existing = _phases[i]
+                      .slots
+                      .where((s) => s.bela == b)
+                      .firstOrNull;
+                  final has = existing != null;
                   return FilterChip(
                     label: Text(l10n.belaLabel(b)),
                     selected: has,
                     selectedColor: p.tealSoft,
                     onSelected: (_) => setState(() {
+                      _markDirty();
+                      final cache = _phaseSlotCache.putIfAbsent(
+                        i,
+                        () => <Bela, DoseSlotConfig>{},
+                      );
                       final nextSlots = List<DoseSlotConfig>.of(_phases[i].slots);
                       if (has && nextSlots.length > 1) {
+                        // Cache full slot config (time, reminderEnabled, units, mealTiming, instruction)
+                        // so re-enabling restores user edits cleanly.
+                        cache[b] = existing;
                         nextSlots.removeWhere((s) => s.bela == b);
                       } else if (!has) {
                         nextSlots.add(
-                          DoseSlotConfig(
-                            bela: b,
-                            time: b.defaultAlarmTime,
-                            units: _belaUnits[b] ?? 1.0,
-                          ),
+                          cache[b] ??
+                              DoseSlotConfig(
+                                bela: b,
+                                time: _belaAlarmTime[b] ?? b.defaultAlarmTime,
+                                reminderEnabled: _belaReminderOn[b] ?? true,
+                                units: _belaUnits[b] ?? 1.0,
+                                mealTiming: _belaMeal[b] ?? _sharedMeal.coerceForBela(b),
+                                instruction: _belaInstruction[b] ?? '',
+                              ),
                         );
                       }
                       _phases[i] = SchedulePhase(
@@ -1364,6 +1613,152 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   );
                 }).toList(),
               ),
+              const SizedBox(height: 6),
+              for (final slot in _phases[i].slots)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              '${l10n.belaLabel(slot.bela)} • ${formatUnitAmount(slot.units)} ${l10n.unitLabel(_unitType)}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          IconButton.outlined(
+                            onPressed: slot.units > 0.5
+                                ? () => updateSlot(i, slot.bela, (s) {
+                                      final nextU = ((s.units - 0.5) * 1000).round() / 1000.0;
+                                      return s.copyWith(units: nextU < 0.5 ? 0.5 : nextU);
+                                    })
+                                : null,
+                            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                            icon: const Icon(LucideIcons.minus, size: 14),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton.outlined(
+                            onPressed: slot.units < 100
+                                ? () => updateSlot(i, slot.bela, (s) {
+                                      return s.copyWith(
+                                        units: ((s.units + 0.5) * 1000).round() / 1000.0,
+                                      );
+                                    })
+                                : null,
+                            style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                            icon: const Icon(LucideIcons.plus, size: 14),
+                          ),
+                          TextButton(
+                            onPressed: () async {
+                              final picked = await showTimePicker(
+                                context: context,
+                                initialTime: TimeOfDay(
+                                  hour: slot.time.hour,
+                                  minute: slot.time.minute,
+                                ),
+                              );
+                              if (picked != null && mounted) {
+                                updateSlot(
+                                  i,
+                                  slot.bela,
+                                  (s) => s.copyWith(
+                                    time: TimeOfDayKey(picked.hour, picked.minute),
+                                  ),
+                                );
+                              }
+                            },
+                            child: Text(slot.time.format12h()),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      if (isOral) ...<Widget>[
+                        _MealSelector(
+                          value: slot.mealTiming.coerceForBela(slot.bela),
+                          options: MealTiming.optionsForBela(slot.bela),
+                          l10n: l10n,
+                          onChanged: (m) => updateSlot(
+                            i,
+                            slot.bela,
+                            (s) => s.copyWith(
+                              mealTiming: m,
+                              mealTimingCustom:
+                                  m == MealTiming.custom ? s.mealTimingCustom : '',
+                            ),
+                          ),
+                        ),
+                        if (slot.mealTiming.coerceForBela(slot.bela) ==
+                            MealTiming.custom) ...<Widget>[
+                          const SizedBox(height: 8),
+                          TextFormField(
+                            key: ValueKey<String>('taper_meal_${i}_${slot.bela.name}'),
+                            initialValue: slot.mealTimingCustom,
+                            decoration: InputDecoration(
+                              isDense: true,
+                              labelText: bn ? 'নিজের মতো লিখুন' : 'Custom instruction',
+                            ),
+                            onChanged: (v) => mutateSlotSilent(
+                              i,
+                              slot.bela,
+                              (s) => s.copyWith(
+                                mealTimingCustom: InputValidator.sanitizeText(
+                                  v,
+                                  maxLength: InputValidator.maxMealCustomLength,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ] else ...<Widget>[
+                        if (suggestions.isNotEmpty) ...<Widget>[
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: suggestions.map((txt) {
+                              return ChoiceChip(
+                                label: Text(txt),
+                                selected: slot.instruction == txt,
+                                selectedColor: p.tealSoft,
+                                onSelected: (_) {
+                                  _taperChipRev++;
+                                  updateSlot(
+                                    i,
+                                    slot.bela,
+                                    (s) => s.copyWith(instruction: txt),
+                                  );
+                                },
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        TextFormField(
+                          key: ValueKey<String>(
+                            'taper_instr_${i}_${slot.bela.name}_$_taperChipRev',
+                          ),
+                          initialValue: slot.instruction,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            labelText:
+                                bn ? 'নির্দেশনা (ঐচ্ছিক)' : 'Instruction (optional)',
+                          ),
+                          onChanged: (v) => mutateSlotSilent(
+                            i,
+                            slot.bela,
+                            (s) => s.copyWith(
+                              instruction: InputValidator.sanitizeText(
+                                v,
+                                maxLength: InputValidator.maxDosageLength,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
@@ -1371,6 +1766,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
       const SizedBox(height: 8),
       OutlinedButton.icon(
         onPressed: () => setState(() {
+          _markDirty();
           _phases.add(
             SchedulePhase(
               durationDays: 7,
@@ -1454,7 +1850,13 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   )
                   .toList(),
               onChanged: (v) {
-                if (v != null) setState(() => _unitType = v);
+                if (v != null) {
+                  setState(() {
+                    _markDirty();
+                    _unitType = v;
+                    _unitTypeCustomized = true;
+                  });
+                }
               },
             ),
           ],
@@ -1586,12 +1988,16 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                   ),
                   if (_belaMeal[b] == MealTiming.custom) ...<Widget>[
                     const SizedBox(height: 8),
-                    TextFormField(
-                      initialValue: _belaMealCustom[b] ?? '',
+                    TextField(
+                      key: ValueKey<String>('meal_custom_${b.name}'),
+                      controller: _belaMealCustomCtrls[b],
                       decoration: InputDecoration(
                         labelText: bn ? 'নিজের মতো লিখুন' : 'Custom instruction',
                       ),
-                      onChanged: (v) => _belaMealCustom[b] = v,
+                      onChanged: (v) {
+                        _markDirty();
+                        _belaMealCustom[b] = v;
+                      },
                     ),
                   ],
                 ] else ...<Widget>[
@@ -1604,19 +2010,26 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                           label: Text(txt),
                           selected: _belaInstruction[b] == txt,
                           selectedColor: p.tealSoft,
-                          onSelected: (_) =>
-                              setState(() => _belaInstruction[b] = txt),
+                          onSelected: (_) => setState(() {
+                            _markDirty();
+                            _belaInstruction[b] = txt;
+                            _belaInstructionCtrls[b]!.text = txt;
+                          }),
                         );
                       }).toList(),
                     ),
                     const SizedBox(height: 8),
                   ],
-                  TextFormField(
-                    initialValue: _belaInstruction[b] ?? '',
+                  TextField(
+                    key: ValueKey<String>('instr_${b.name}'),
+                    controller: _belaInstructionCtrls[b],
                     decoration: InputDecoration(
                       labelText: bn ? 'নির্দেশনা (ঐচ্ছিক)' : 'Instruction (optional)',
                     ),
-                    onChanged: (v) => _belaInstruction[b] = v,
+                    onChanged: (v) {
+                      _markDirty();
+                      _belaInstruction[b] = v;
+                    },
                   ),
                 ],
               ],
@@ -1641,13 +2054,17 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
               : 'Clock times are only for reminders & alarms — not a strict eating time.',
         ),
         const SizedBox(height: 14),
-        _Card(
-          children: <Widget>[
-            for (final b in belas) ...<Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Column(
+        if (!_useTaperPhases) ...<Widget>[
+          _Card(
+            children: <Widget>[
+              for (final b in belas) ...<Widget>[
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: <Widget>[
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
@@ -1664,79 +2081,168 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                         ),
                       ],
                     ),
-                  ),
-                  if (_belaReminderOn[b] ?? true)
-                    TextButton.icon(
-                      onPressed: () async {
-                        final init = _belaAlarmTime[b] ?? b.defaultAlarmTime;
-                        final picked = await showTimePicker(
-                          context: context,
-                          initialTime:
-                              TimeOfDay(hour: init.hour, minute: init.minute),
-                        );
-                        if (picked != null) {
-                          setState(() => _belaAlarmTime[b] =
-                              TimeOfDayKey(picked.hour, picked.minute));
-                        }
-                      },
-                      icon: const Icon(LucideIcons.alarmClock, size: 17),
-                      label: Text(
-                        (_belaAlarmTime[b] ?? b.defaultAlarmTime).format12h(),
-                      ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (_belaReminderOn[b] ?? true)
+                          TextButton.icon(
+                            onPressed: () async {
+                              final init = _belaAlarmTime[b] ?? b.defaultAlarmTime;
+                              final picked = await showTimePicker(
+                                context: context,
+                                initialTime:
+                                    TimeOfDay(hour: init.hour, minute: init.minute),
+                              );
+                              if (picked != null && mounted) {
+                                setState(() {
+                                  _markDirty();
+                                  _belaAlarmTime[b] =
+                                      TimeOfDayKey(picked.hour, picked.minute);
+                                });
+                              }
+                            },
+                            icon: const Icon(LucideIcons.alarmClock, size: 17),
+                            label: Text(
+                              (_belaAlarmTime[b] ?? b.defaultAlarmTime).format12h(),
+                            ),
+                          ),
+                        Switch(
+                          value: _belaReminderOn[b] ?? true,
+                          onChanged: (v) => setState(() {
+                            _markDirty();
+                            _belaReminderOn[b] = v;
+                          }),
+                        ),
+                      ],
                     ),
-                  Switch(
-                    value: _belaReminderOn[b] ?? true,
-                    onChanged: (v) => setState(() => _belaReminderOn[b] = v),
-                  ),
-                ],
-              ),
-              if (b != belas.last) const Divider(height: 12),
+                  ],
+                ),
+                if (b != belas.last) const Divider(height: 12),
+              ],
             ],
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (belas.any((b) => _belaReminderOn[b] ?? true))
+          ),
+          const SizedBox(height: 12),
+        ],
+        if ((_useTaperPhases &&
+                _phases.any((ph) => ph.slots.any((s) => s.reminderEnabled))) ||
+            (!_useTaperPhases && belas.any((b) => _belaReminderOn[b] ?? true)))
           _Card(
             children: <Widget>[
+              if (!_alertPolicy.hasAnyAlert) ...<Widget>[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: p.amberSoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    l10n.noAlertWarning,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: p.amber,
+                    ),
+                  ),
+                ),
+              ],
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(bn ? 'সাধারণ নোটিফিকেশন' : 'Standard notification'),
                 value: _alertPolicy.notifyStandard,
-                onChanged: (v) => setState(
-                  () => _alertPolicy = _alertPolicy.copyWith(notifyStandard: v),
-                ),
+                onChanged: (v) => setState(() {
+                  _markDirty();
+                  _alertPolicy = _alertPolicy.copyWith(notifyStandard: v);
+                }),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(bn ? 'ফুল-স্ক্রিন অ্যালার্ম' : 'Full-screen alarm'),
                 value: _alertPolicy.notifyFullScreen,
-                onChanged: (v) => setState(
-                  () => _alertPolicy = _alertPolicy.copyWith(notifyFullScreen: v),
-                ),
+                onChanged: (v) => setState(() {
+                  _markDirty();
+                  _alertPolicy = _alertPolicy.copyWith(notifyFullScreen: v);
+                }),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(bn ? 'স্থায়ী নোটিফিকেশন' : 'Sticky notification'),
                 value: _alertPolicy.notifyPersistent,
-                onChanged: (v) => setState(
-                  () => _alertPolicy = _alertPolicy.copyWith(notifyPersistent: v),
-                ),
+                onChanged: (v) => setState(() {
+                  _markDirty();
+                  _alertPolicy = _alertPolicy.copyWith(notifyPersistent: v);
+                }),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(bn ? 'বারবার মনে করানো' : 'Follow-up reminders'),
                 value: _alertPolicy.notifyAutoNag,
-                onChanged: (v) => setState(
-                  () => _alertPolicy = _alertPolicy.copyWith(notifyAutoNag: v),
-                ),
+                onChanged: (v) => setState(() {
+                  _markDirty();
+                  _alertPolicy = _alertPolicy.copyWith(notifyAutoNag: v);
+                }),
               ),
+              if (_alertPolicy.notifyAutoNag) ...<Widget>[
+                Row(
+                  children: <Widget>[
+                    Expanded(child: Text(l10n.defaultNagIntervalLabel)),
+                    DropdownButton<int>(
+                      value: <int>[5, 10, 15, 20, 30, 45, 60]
+                              .contains(_alertPolicy.nagIntervalMinutes)
+                          ? _alertPolicy.nagIntervalMinutes
+                          : 15,
+                      items: <int>[5, 10, 15, 20, 30, 45, 60]
+                          .map((m) => DropdownMenuItem<int>(
+                                value: m,
+                                child: Text(bn ? '$m মি.' : '$m min'),
+                              ))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() {
+                            _markDirty();
+                            _alertPolicy =
+                                _alertPolicy.copyWith(nagIntervalMinutes: v);
+                          });
+                        }
+                      },
+                    ),
+                  ],
+                ),
+                Row(
+                  children: <Widget>[
+                    Expanded(child: Text(l10n.defaultNagRepeatsLabel)),
+                    DropdownButton<int>(
+                      value: _alertPolicy.nagMaxRepeats.clamp(0, 12),
+                      items: <int>[0, 1, 2, 3, 4, 6, 8, 12]
+                          .map((r) => DropdownMenuItem<int>(
+                                value: r,
+                                child: Text('${r}x'),
+                              ))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setState(() {
+                            _markDirty();
+                            _alertPolicy =
+                                _alertPolicy.copyWith(nagMaxRepeats: v);
+                          });
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ],
               Row(
                 children: <Widget>[
                   Expanded(
                     child: Text(bn ? 'কতক্ষণ পরে মনে করাবে' : 'Snooze duration'),
                   ),
                   DropdownButton<int>(
-                    value: _alertPolicy.snoozeMinutes,
+                    value: <int>[5, 10, 15, 20, 30, 45, 60]
+                            .contains(_alertPolicy.snoozeMinutes)
+                        ? _alertPolicy.snoozeMinutes
+                        : 15,
                     items: <int>[5, 10, 15, 20, 30, 45, 60]
                         .map((m) => DropdownMenuItem<int>(
                               value: m,
@@ -1745,8 +2251,11 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
                         .toList(),
                     onChanged: (v) {
                       if (v != null) {
-                        setState(() => _alertPolicy =
-                            _alertPolicy.copyWith(snoozeMinutes: v));
+                        setState(() {
+                          _markDirty();
+                          _alertPolicy =
+                              _alertPolicy.copyWith(snoozeMinutes: v);
+                        });
                       }
                     },
                   ),
@@ -1754,6 +2263,23 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
               ),
             ],
           ),
+        const SizedBox(height: 12),
+        // Compact review summary before final Save.
+        _Card(
+          children: <Widget>[
+            Text(
+              l10n.step5ReviewTitle,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              '${_nameCtrl.text.trim().isEmpty ? l10n.defaultMedName : _nameCtrl.text.trim()} • '
+              '${l10n.cadenceLabel(_buildPreviewMedicine())}\n'
+              '${_useTaperPhases ? '${_phases.length} ${bn ? 'টি ধাপ' : 'phases'}' : belas.map((b) => '${l10n.belaLabel(b)} (${formatUnitAmount(_belaUnits[b] ?? 1)} ${l10n.unitLabel(_unitType)})').join(', ')}',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
+        ),
         const SizedBox(height: 12),
         // Collapsible optional stock & doctor tags
         _Card(
@@ -1871,17 +2397,40 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
       ),
     );
     if (source == null) return;
-    final picked = await _picker.pickImage(
-      source: source,
-      maxWidth: 320,
-      maxHeight: 320,
-      imageQuality: 70,
-    );
-    if (picked == null) return;
-    final Uint8List bytes = await picked.readAsBytes();
-    final ext = picked.path.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
-    final rel = await store.savePhotoBytes(bytes, ext: ext);
-    if (mounted) setState(() => _photoRelPath = rel);
+    try {
+      final picked = await _picker.pickImage(
+        source: source,
+        maxWidth: 320,
+        maxHeight: 320,
+        imageQuality: 70,
+      );
+      if (picked == null) return;
+      final Uint8List bytes = await picked.readAsBytes();
+      if (!PhotoStore.isValidImageBytes(bytes)) {
+        if (mounted) {
+          _showError(
+            bn
+                ? 'এই ছবিটি সমর্থিত নয় (JPG বা PNG দিন)।'
+                : 'Unsupported image format. Please choose JPG or PNG.',
+          );
+        }
+        return;
+      }
+      final ext = picked.path.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+      final rel = await store.savePhotoBytes(bytes, ext: ext);
+      if (mounted) {
+        setState(() {
+          _markDirty();
+          _photoRelPath = rel;
+        });
+      }
+    } on Object {
+      if (mounted) {
+        _showError(
+          bn ? 'ছবি নেওয়া যায়নি। আবার চেষ্টা করুন।' : 'Could not load image.',
+        );
+      }
+    }
   }
 
   Future<void> _save() async {
@@ -1900,6 +2449,7 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
       final migrated =
           await widget.controller.saveMedicine(_buildPreviewMedicine());
       if (!mounted) return;
+      _dirty = false;
       if (migrated) {
         _showError(
           bn
@@ -1928,7 +2478,10 @@ class _MedicineEditorScreenState extends State<MedicineEditorScreen> {
     );
     if (!ok) return;
     await widget.controller.softDeleteMedicine(_id);
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) {
+      _dirty = false;
+      Navigator.of(context).pop();
+    }
   }
 }
 
@@ -2165,8 +2718,8 @@ class _MiniStepper extends StatelessWidget {
           children: <Widget>[
             IconButton.outlined(
               onPressed: value > min ? () => onChanged(value - 1) : null,
+              style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
               icon: const Icon(LucideIcons.minus, size: 18),
-              visualDensity: VisualDensity.compact,
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -2174,8 +2727,8 @@ class _MiniStepper extends StatelessWidget {
             ),
             IconButton.outlined(
               onPressed: value < max ? () => onChanged(value + 1) : null,
+              style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
               icon: const Icon(LucideIcons.plus, size: 18),
-              visualDensity: VisualDensity.compact,
             ),
           ],
         ),
