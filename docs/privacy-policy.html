@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy — Medicine Reminder</title>
+  <meta name="description" content="Privacy Policy for Medicine Reminder (com.mondallabs.medicinereminder) by Mondal Labs." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="21.53 52.13 213.34 145.74" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#FFB199" d="M 35.47 95.2 A 33.2 33.2 0 0 1 81.77 141.5 Z M 73.99 149.28 A 33.2 33.2 0 0 1 27.69 102.98 Z"/>
+            <path fill="#FFFFFF" d="M 97.65 148.19 L 136.47 109.37 L 177.63 150.53 L 138.81 189.35 A 29.1 29.1 0 0 1 97.65 148.19 Z"/>
+            <path fill="#FFFFFF" fill-rule="evenodd" d="M 146.37 99.47 L 185.19 60.65 A 29.1 29.1 0 0 1 226.35 101.81 L 187.53 140.63 Z M 156.56 99.47 L 190.28 65.74 A 21.9 21.9 0 0 1 221.26 96.72 L 187.53 130.44 Z"/>
+          </svg>
+        </span>
+        <span>Medicine Reminder</span>
+      </a>
+      <nav>
+        <a href="index.html">Overview</a>
+        <a href="privacy-policy.html" class="active">Privacy Policy</a>
+        <a href="support.html">Support &amp; FAQ</a>
+      </nav>
+    </header>
+
+    <article class="card">
+      <h1>Privacy Policy</h1>
+      <p class="meta">
+        <strong>App:</strong> Medicine Reminder (<code>com.mondallabs.medicinereminder</code>)<br />
+        <strong>Developer:</strong> Rudra Mondal (Mondal Labs)<br />
+        <strong>Effective Date:</strong> January 2, 2027<br />
+        <strong>Contact:</strong> <a href="mailto:support@mondallabs.com">support@mondallabs.com</a>
+      </p>
+
+      <h2>1. Summary</h2>
+      <p>
+        Medicine Reminder is designed to be <strong>completely offline, free, and ad-free</strong>.
+        Mondal Labs does <strong>not</strong> operate any backend servers, does <strong>not</strong>
+        create user accounts, does <strong>not</strong> collect or sell personal or health data,
+        and does <strong>not</strong> include advertising, analytics, or crash-tracking SDKs.
+        Release builds of the app do <strong>not</strong> declare the Android <code>INTERNET</code>
+        permission.
+      </p>
+
+      <h2>2. Data Stored on Your Device</h2>
+      <p>All information you enter stays locally inside the app's private storage on your phone:</p>
+      <ul>
+        <li>Medicine names, schedules, doses, meal instructions, notes, optional doctor/condition tags, and optional stock counts.</li>
+        <li>Adherence history (taken, skipped, snoozed, and shifted dose logs).</li>
+        <li>Optional medicine strip/pill photos that you choose to capture or select (resized locally to small thumbnails).</li>
+        <li>App preferences (language, light/dark theme, week start day, lock-screen privacy toggle, reminder defaults).</li>
+      </ul>
+      <p>We cannot see, access, or recover this data.</p>
+
+      <h2>3. Optional Backups &amp; Exports</h2>
+      <ul>
+        <li>
+          <strong>Android Auto Backup &amp; Device-to-Device Transfer:</strong> The app enables
+          Android's native backup mechanism (<code>android:allowBackup="true"</code>) so your
+          schedule database and medicine photos can transfer when you switch phones. On Android 9
+          and newer, cloud backups to your personal Google Drive are restricted to devices with
+          client-side encryption (screen lock) enabled. Transient internal alarm/widget caches are
+          excluded from backup. This backup is controlled solely by your device and Google account
+          settings &mdash; Mondal Labs has no access to it.
+        </li>
+        <li>
+          <strong>Manual <code>.medr</code> Backups &amp; Reports:</strong> You can manually save or
+          share compressed <code>.medr</code> backup archives and CSV/text adherence reports. These
+          files are saved only to your device storage (such as <code>Documents/MedicineReminder/</code>)
+          or shared strictly when you explicitly tap Share.
+        </li>
+      </ul>
+
+      <h2>4. Permissions We Use</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Permission</th>
+              <th>Why It Is Needed</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>POST_NOTIFICATIONS</code></td>
+              <td>Displays scheduled medicine reminders, follow-up alerts, and action buttons on Android 13+.</td>
+            </tr>
+            <tr>
+              <td><code>SCHEDULE_EXACT_ALARM</code></td>
+              <td>Fires medication reminders at the exact minute you configured (optional; falls back gracefully if denied).</td>
+            </tr>
+            <tr>
+              <td><code>USE_FULL_SCREEN_INTENT</code></td>
+              <td>Shows the optional full-screen alarm screen over the lock screen when enabled for a medicine.</td>
+            </tr>
+            <tr>
+              <td><code>FOREGROUND_SERVICE</code> &amp; <code>FOREGROUND_SERVICE_MEDIA_PLAYBACK</code></td>
+              <td>Plays the user-configured looping alarm ringtone (with automatic 90-second timeout) while providing immediate Stop, Mark Taken, and Snooze controls.</td>
+            </tr>
+            <tr>
+              <td><code>REQUEST_IGNORE_BATTERY_OPTIMIZATIONS</code></td>
+              <td>Optional setting accessible only inside <em>Phone Setup Checklist</em> to reduce delayed alarms on devices with aggressive battery management. Never forced at launch.</td>
+            </tr>
+            <tr>
+              <td><code>RECEIVE_BOOT_COMPLETED</code>, <code>VIBRATE</code>, <code>WAKE_LOCK</code></td>
+              <td>Reschedules alarms after phone reboot/time changes, vibrates on alerts, and briefly wakes the screen when an alarm fires.</td>
+            </tr>
+            <tr>
+              <td><code>WRITE_EXTERNAL_STORAGE</code> <em>(Android 9 and lower only)</em></td>
+              <td>Allows saving manual backups and reports on legacy Android 7&ndash;9 devices.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        <strong>Camera &amp; Photo Library:</strong> Optional pill photos are captured or selected
+        only when you tap the photo button inside the medicine editor, using Android's standard
+        camera/gallery picker.
+      </p>
+
+      <h2>5. External Links</h2>
+      <p>
+        Tapping <em>Privacy Policy</em> or <em>Help &amp; Support</em> inside Settings opens this
+        public website in your device's default web browser. Opening those links happens strictly
+        at your request.
+      </p>
+
+      <h2>6. Data Sharing &amp; Third Parties</h2>
+      <p>
+        Mondal Labs does not sell, rent, trade, or transmit any user data to third parties. The
+        only ways data can leave your device are (a) Android Auto Backup / Device-to-Device
+        transfer managed by your own Google account settings, or (b) backup/report files you
+        personally choose to export or share.
+      </p>
+
+      <h2>7. Data Retention &amp; Deletion</h2>
+      <p>
+        Your data stays on your device until you delete individual medicines, restore a backup,
+        clear the app's storage, or uninstall Medicine Reminder. To delete any Android Auto Backup
+        stored in your Google account, manage device backups in your Android Settings / Google
+        Drive backup settings.
+      </p>
+
+      <h2>8. Children's Privacy</h2>
+      <p>
+        Medicine Reminder does not knowingly collect personal information from anyone, including
+        children under 13, as no data is collected by Mondal Labs. Parents or caregivers may use
+        the app locally to manage family medication schedules.
+      </p>
+
+      <h2>9. Medical Disclaimer</h2>
+      <p>
+        Medicine Reminder is an informational scheduling tool only and does <strong>not</strong>
+        provide medical advice, diagnosis, or treatment. Always follow your doctor's or
+        pharmacist's instructions, and do not rely solely on smartphone alerts for life-critical
+        medication.
+      </p>
+
+      <h2>10. Changes to This Policy</h2>
+      <p>
+        If future updates change how data is handled, this page will be updated with a new
+        effective date before the update is published on Google Play.
+      </p>
+
+      <h2>11. Contact</h2>
+      <p>
+        For privacy questions, feedback, or bug reports, email
+        <a href="mailto:support@mondallabs.com">support@mondallabs.com</a> or open an issue on
+        <a href="https://github.com/rudra-mondal/medicine-reminder-flutter">GitHub</a>.
+      </p>
+    </article>
+
+    <footer>
+      <span>&copy; 2027 Rudra Mondal (Mondal Labs) &bull; MIT License</span>
+      <span><a href="index.html">Overview</a> &bull; <a href="support.html">Support</a></span>
+    </footer>
+  </div>
+</body>
+</html>

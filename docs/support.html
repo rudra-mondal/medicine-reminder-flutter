@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Support &amp; FAQ — Medicine Reminder</title>
+  <meta name="description" content="Help, troubleshooting, battery optimization guides, and contact details for Medicine Reminder." />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="index.html">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="24" height="24" viewBox="21.53 52.13 213.34 145.74" xmlns="http://www.w3.org/2000/svg">
+            <path fill="#FFB199" d="M 35.47 95.2 A 33.2 33.2 0 0 1 81.77 141.5 Z M 73.99 149.28 A 33.2 33.2 0 0 1 27.69 102.98 Z"/>
+            <path fill="#FFFFFF" d="M 97.65 148.19 L 136.47 109.37 L 177.63 150.53 L 138.81 189.35 A 29.1 29.1 0 0 1 97.65 148.19 Z"/>
+            <path fill="#FFFFFF" fill-rule="evenodd" d="M 146.37 99.47 L 185.19 60.65 A 29.1 29.1 0 0 1 226.35 101.81 L 187.53 140.63 Z M 156.56 99.47 L 190.28 65.74 A 21.9 21.9 0 0 1 221.26 96.72 L 187.53 130.44 Z"/>
+          </svg>
+        </span>
+        <span>Medicine Reminder</span>
+      </a>
+      <nav>
+        <a href="index.html">Overview</a>
+        <a href="privacy-policy.html">Privacy Policy</a>
+        <a href="support.html" class="active">Support &amp; FAQ</a>
+      </nav>
+    </header>
+
+    <section class="card">
+      <h1>Support &amp; FAQ</h1>
+      <p>
+        Need help setting up Medicine Reminder or found a bug? Email
+        <a href="mailto:support@mondallabs.com">support@mondallabs.com</a> or report an issue on
+        <a href="https://github.com/rudra-mondal/medicine-reminder-flutter/issues">GitHub Issues</a>.
+      </p>
+
+      <h2>Why aren't my alarms ringing on time?</h2>
+      <p>
+        Many Android manufacturers pause background apps to save battery. Open
+        <strong>Settings &rarr; Phone Setup Checklist</strong> inside the app for step-by-step
+        instructions detected automatically for your phone brand:
+      </p>
+      <ul>
+        <li><strong>Tecno / Infinix / Itel (HiOS / XOS):</strong> Enable Auto-start in Phone Master, turn off Power Marathon sleep restrictions, and lock the app in Recent Apps.</li>
+        <li><strong>Xiaomi / Redmi / POCO (HyperOS / MIUI):</strong> Enable Autostart and set Battery Saver to <em>No restrictions</em>.</li>
+        <li><strong>Realme / Oppo / OnePlus (ColorOS / OxygenOS):</strong> Allow auto-launch &amp; background activity, and disable Sleep Standby Optimization.</li>
+        <li><strong>Samsung (One UI):</strong> Add Medicine Reminder to <em>Never sleeping apps</em> and set Battery to <em>Unrestricted</em>.</li>
+        <li><strong>Vivo / iQOO (FuntouchOS):</strong> Enable Autostart and Unrestricted background power consumption.</li>
+      </ul>
+      <p>
+        On Android 14+, also verify <strong>Full-Screen Alarm Permission</strong> and
+        <strong>Alarms &amp; Reminders (Exact Alarms)</strong> inside Phone Setup Checklist if you
+        want lock-screen wake-up alarms.
+      </p>
+
+      <h2>How do I set up an every-other-day medicine?</h2>
+      <p>
+        Tap <strong>Add Medicine</strong>, choose <strong>Every N days</strong> in Step 2, keep the
+        gap at <strong>1 day gap</strong> (skip 1 day), and pick your start date. Use the live
+        14-day preview right below to confirm TAKE and REST days before saving.
+      </p>
+
+      <h2>What happens if two medicines share the same alarm time?</h2>
+      <p>
+        When multiple untaken medicines share the exact same time and at least one uses Full-Screen
+        Alarm, they automatically open together on one combined alarm screen with one sound stream,
+        <strong>MARK ALL TAKEN</strong>, and <strong>Snooze ALL</strong> (using the shortest snooze
+        interval).
+      </p>
+
+      <h2>How do I back up or move my schedule to a new phone?</h2>
+      <ul>
+        <li><strong>Automatic (Android):</strong> When enabled in your phone's Android Backup settings, encrypted Google Drive / device-to-device backups copy your database and strip photos automatically.</li>
+        <li><strong>Manual (<code>.medr</code> file):</strong> Open <strong>Settings &rarr; Backup &amp; Restore &rarr; Save Backup Now</strong> (or Share Backup) to export a compact <code>.medr</code> archive. On the new phone, tap <strong>Restore from Backup</strong> and pick that file.</li>
+      </ul>
+
+      <h2>Can I use English or Bengali?</h2>
+      <p>
+        Yes. Switch between <strong>English</strong> and <strong>বাংলা</strong> anytime in
+        <strong>Settings &rarr; Preferences &rarr; Language</strong>. The app, reminders, and
+        home-screen widgets update immediately.
+      </p>
+
+      <h2>Does this app need the internet?</h2>
+      <p>
+        No. Everything works 100% offline with zero accounts, zero servers, and zero ads.
+      </p>
+    </section>
+
+    <footer>
+      <span>&copy; 2027 Rudra Mondal (Mondal Labs) &bull; MIT License</span>
+      <span><a href="index.html">Overview</a> &bull; <a href="privacy-policy.html">Privacy Policy</a></span>
+    </footer>
+  </div>
+</body>
+</html>

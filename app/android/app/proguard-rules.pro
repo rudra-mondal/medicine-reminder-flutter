@@ -10,8 +10,5 @@
 -keep class com.mondallabs.medicinereminder.MainActivity { *; }
 -keep class com.mondallabs.medicinereminder.data.ActionLogModels { *; }
 
-# home_widget (used transitively only if Glance/widget helpers remain)
--keep class es.antonborri.home_widget.** { *; }
-
 # Flutter optionally references Play Core deferred components (unused in offline sideload APK)
 -dontwarn com.google.android.play.core.**

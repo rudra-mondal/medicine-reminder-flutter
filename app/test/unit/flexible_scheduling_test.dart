@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medicine_reminder/core/ids/notification_id.dart';
 import 'package:medicine_reminder/core/time/clock.dart';
@@ -726,8 +726,8 @@ CREATE TABLE processed_native_actions (
       expect(morningHeader, findsOneWidget);
       expect(nightHeader, findsOneWidget);
 
-      final morningCard = find.ancestor(of: morningHeader, matching: find.byType(Container)).first;
-      final nightCard = find.ancestor(of: nightHeader, matching: find.byType(Container)).first;
+      final morningCard = find.ancestor(of: morningHeader, matching: find.byType(Material)).first;
+      final nightCard = find.ancestor(of: nightHeader, matching: find.byType(Material)).first;
 
       expect(find.descendant(of: morningCard, matching: find.text('সকালের নাস্তার পরে')), findsOneWidget);
       expect(find.descendant(of: morningCard, matching: find.text('দুপুরের খাবারের আগে')), findsNothing);

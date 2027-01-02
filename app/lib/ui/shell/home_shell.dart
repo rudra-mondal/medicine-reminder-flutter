@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/seed/medicine_templates.dart';
@@ -7,6 +7,7 @@ import '../calendar/calendar_screen.dart';
 import '../common/brand_mark.dart';
 import '../medicines/medicine_editor_screen.dart';
 import '../medicines/medicines_screen.dart';
+import '../onboarding/welcome_screen.dart';
 import '../settings/settings_screen.dart';
 import '../today/today_screen.dart';
 
@@ -159,6 +160,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               ),
             ),
           );
+        }
+
+        if (!widget.controller.settings.onboardingCompleted) {
+          return WelcomeScreen(controller: widget.controller);
         }
 
         final l10n = widget.controller.l10n;

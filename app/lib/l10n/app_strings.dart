@@ -413,6 +413,89 @@ class AppL10n {
   String appVersionFooter(String version, String build) =>
       isBangla ? 'অ্যাপ ভার্সন $version ($build)' : 'App Version $version ($build)';
 
+  // Legal, About, Onboarding & Battery Guide (Play Store public release)
+  static const String privacyPolicyUrl =
+      'https://rudra-mondal.github.io/medicine-reminder-flutter/privacy-policy.html';
+  static const String supportPageUrl =
+      'https://rudra-mondal.github.io/medicine-reminder-flutter/support.html';
+  static const String supportEmail = 'support@mondallabs.com';
+
+  String get aboutLegalGroup => isBangla ? 'তথ্য ও নীতিমালা' : 'ABOUT & LEGAL';
+  String get privacyPolicyTitle => isBangla ? 'প্রাইভেসি পলিসি' : 'Privacy Policy';
+  String get privacyPolicySub => isBangla
+      ? '১০০% অফলাইন — কোনো সার্ভার বা বিজ্ঞাপন নেই'
+      : '100% offline — zero servers, trackers, or ads';
+  String get medicalDisclaimerTitle =>
+      isBangla ? 'মেডিকেল ডিসক্লেইমার' : 'Medical Disclaimer';
+  String get medicalDisclaimerSub => isBangla
+      ? 'শুধু মনে করিয়ে দেওয়ার সহায়ক টুল'
+      : 'Reminder tool only — not medical advice';
+  String get medicalDisclaimerBody => isBangla
+      ? 'Medicine Reminder শুধুমাত্র ওষুধ খাওয়ার সময় মনে করিয়ে দেওয়ার একটি ব্যক্তিগত টুল। '
+          'এটি কোনো চিকিৎসা পরামর্শ, রোগ নির্ণয় বা ডাক্তার/ফার্মাসিস্টের বিকল্প নয়।\n\n'
+          'ডোজ বা নিয়ম সবসময় আপনার ডাক্তার বা ফার্মাসিস্টের সাথে যাচাই করুন। '
+          'জীবন রক্ষাকারী জরুরি ওষুধের জন্য শুধুমাত্র ফোনের অ্যালার্মের ওপর নির্ভর করবেন না — '
+          'ব্যাটারি শেষ হলে বা ফোনের সেটিংসের কারণে অ্যালার্ম দেরি হতে পারে।'
+      : 'Medicine Reminder is a personal scheduling and reminder tool only. '
+          'It does not provide medical advice, diagnosis, or treatment, and is not a substitute for a qualified doctor or pharmacist.\n\n'
+          'Always verify dosages and schedules with your healthcare provider. '
+          'Do not rely solely on phone alarms for life-critical medication, as battery drain or system settings can delay alerts.';
+  String get openSourceLicensesTitle =>
+      isBangla ? 'ওপেন-সোর্স লাইসেন্স' : 'Open-Source Licenses';
+  String get openSourceLicensesSub =>
+      isBangla ? 'MIT লাইসেন্স ও ব্যবহৃত লাইব্রেরি' : 'MIT License & third-party notices';
+  String get supportHelpTitle => isBangla ? 'সাহায্য ও যোগাযোগ' : 'Help & Support';
+  String get supportHelpSub => supportEmail;
+  String get viewWelcomeTitle =>
+      isBangla ? 'শুরুর গাইড আবার দেখুন' : 'Welcome & Safety Guide';
+  String get viewWelcomeSub =>
+      isBangla ? 'অফলাইন গোপনীয়তা ও অ্যালার্ম সেটআপ' : 'Offline privacy & reminder overview';
+  String get couldNotOpenBrowser =>
+      isBangla ? 'ব্রাউজার খোলা যায়নি।' : 'Could not open browser.';
+  String get okLabel => isBangla ? 'ঠিক আছে' : 'OK';
+
+  // Battery guide (plain-language optional explanation inside Phone Setup Checklist)
+  String get batteryGuideTitle =>
+      isBangla ? 'কেন ব্যাটারি অপ্টিমাইজেশন ঐচ্ছিক?' : 'Why Battery Exemption Is Optional';
+  String get batteryGuideBody => isBangla
+      ? 'Android অনেক সময় ব্যাটারি বাঁচাতে ব্যাকগ্রাউন্ড অ্যাপ ঘুমিয়ে রাখে, ফলে ওষুধের অ্যালার্ম দেরিতে বাজতে পারে। '
+          'আপনি চাইলে নিচের "Battery -> Unrestricted" চালু করতে পারেন — এটি সম্পূর্ণ ঐচ্ছিক। '
+          'চালু না করলেও অ্যাপ চলবে, তবে কিছু ফোনে অ্যালার্ম দেরি হতে পারে।'
+      : 'Android may pause background apps to save battery, which can delay scheduled medicine alarms. '
+          'Allowing Unrestricted battery below is completely optional — the app still works without it, '
+          'though some phones may delay alerts while sleeping.';
+
+  // Calm 3-step Welcome / Onboarding
+  String get welcomeStep1Title =>
+      isBangla ? 'আপনার ওষুধের সহজ হিসাব' : 'Simple, Calm Medicine Tracking';
+  String get welcomeStep1Body => isBangla
+      ? 'দিন পর পর, প্রতিদিন বা ধাপে ধাপে — সব ধরনের ওষুধের হিসাব এক জায়গায়। '
+          'আপনার সব তথ্য ফোনেই নিরাপদ থাকে: কোনো অ্যাকাউন্ট, বিজ্ঞাপন বা সার্ভার নেই।'
+      : 'Track daily, every-other-day, or multi-step schedules effortlessly. '
+          'All data stays on your device — no account, no ads, and no tracking.';
+  String get welcomeOfflineBadge =>
+      isBangla ? '100% অফলাইন ও প্রাইভেট' : '100% Offline & Private';
+  String get welcomeStep2Title =>
+      isBangla ? 'ভাষা ও থিম বেছে নিন' : 'Choose Language & Theme';
+  String get welcomeStep2Body => isBangla
+      ? 'পরে যেকোনো সময় Settings থেকে বদলাতে পারবেন।'
+      : 'You can change these anytime in Settings.';
+  String get welcomeStep3Title =>
+      isBangla ? 'সময়মতো অ্যালার্ম পেতে' : 'Stay On Time With Reminders';
+  String get welcomeStep3Body => isBangla
+      ? 'অ্যালার্ম, লক-স্ক্রিন রিমাইন্ডার এবং হোম উইজেট ব্যবহার করতে চাইলে নোটিফিকেশন অনুমতি দিন। '
+          'সব অনুমতি ঐচ্ছিক — চাইলে পরেও Settings থেকে চালু করতে পারবেন।'
+      : 'Allow notifications to receive alerts and quick actions. '
+          'Exact alarms and battery settings are optional and can be adjusted anytime inside Settings → Phone Setup Checklist.';
+  String get welcomeAllowNotifications =>
+      isBangla ? 'নোটিফিকেশন চালু করুন' : 'Allow Notifications';
+  String get welcomeNotificationsOn =>
+      isBangla ? 'নোটিফিকেশন চালু আছে ✓' : 'Notifications Allowed ✓';
+  String get welcomeNext => isBangla ? 'পরবর্তী' : 'Next';
+  String get welcomeBack => isBangla ? 'পিছনে' : 'Back';
+  String get welcomeSkip => isBangla ? 'এড়িয়ে যান' : 'Skip';
+  String get welcomeGetStarted => isBangla ? 'শুরু করুন' : 'Get Started';
+
   // Notification & Widget native localization strings (sent inside snapshot/alarms)
   Map<String, String> nativeWidgetStrings() => <String, String>{
         'takeToday': isBangla ? 'আজ ওষুধ আছে' : 'TAKE TODAY',

@@ -3,7 +3,6 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
-    id("kotlin-android")
     id("dev.flutter.flutter-gradle-plugin")
 }
 
@@ -90,17 +89,8 @@ kotlin {
     }
 }
 
-// Per-variant packaging excludes via AGP Variant API (never leak release excludes into debug!).
-androidComponents {
-    onVariants(selector().withBuildType("release")) { variant ->
-        variant.packaging.jniLibs.excludes.addAll(
-            listOf("**/libsqlite3.so", "lib/x86_64/**", "lib/x86/**"),
-        )
-    }
-    onVariants(selector().withBuildType("debug")) { variant ->
-        variant.packaging.jniLibs.excludes.add("**/libsqlite3.so")
-    }
-}
+// Default Flutter ABI packaging enabled for both APK and Play Store AAB.
+// Per-variant packaging excludes left blank unless build verification finds an unused native library.
 
 // Strip unused Lucide variable-weight fonts and web service worker from merged assets.
 tasks.configureEach {

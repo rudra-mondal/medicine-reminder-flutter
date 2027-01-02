@@ -239,6 +239,21 @@ class MainActivity : FlutterActivity() {
                     val target = call.argument<String>("target") ?: "app"
                     result.success(openTargetSetting(target))
                 }
+                "openExternalUrl" -> {
+                    val rawUrl = call.argument<String>("url") ?: ""
+                    val ok = try {
+                        val uri = Uri.parse(rawUrl)
+                        if (uri.scheme?.lowercase() == "https" && !uri.host.isNullOrBlank()) {
+                            startActivity(Intent(Intent.ACTION_VIEW, uri))
+                            true
+                        } else {
+                            false
+                        }
+                    } catch (_: Throwable) {
+                        false
+                    }
+                    result.success(ok)
+                }
                 else -> result.notImplemented()
             }
         }

@@ -57,6 +57,7 @@ class AlarmAlertActivity : Activity() {
 
         setContentView(R.layout.alarm_alert_activity)
         applySystemInsets()
+        applyResponsiveWidth()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
@@ -66,7 +67,56 @@ class AlarmAlertActivity : Activity() {
             }
         }
 
+        if (savedInstanceState != null) {
+            currentIsPreview = savedInstanceState.getBoolean("state_is_preview", false)
+            currentNotifId = savedInstanceState.getInt("state_notif_id", 0)
+            currentSnoozeMin = savedInstanceState.getInt("state_snooze_min", 15).coerceIn(5, 120)
+            currentSticky = savedInstanceState.getBoolean("state_sticky", false)
+            val savedItems = AlarmGroupingModels.parseItemsSafely(
+                savedInstanceState.getString("state_active_items"),
+            )
+            if (savedItems.length() > 0) {
+                bindIntent(
+                    Intent().apply {
+                        putExtra("is_preview", currentIsPreview)
+                        putExtra(AlarmScheduler.EXTRA_NOTIF_ID, currentNotifId)
+                        putExtra(AlarmScheduler.EXTRA_STICKY, currentSticky)
+                        putExtra(AlarmScheduler.EXTRA_SNOOZE_MIN, currentSnoozeMin)
+                        putExtra(AlarmScheduler.EXTRA_GROUP_ITEMS_JSON, savedItems.toString())
+                    },
+                    mergeWithExisting = false,
+                )
+                return
+            }
+        }
+
         bindIntent(intent, mergeWithExisting = false)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean("state_is_preview", currentIsPreview)
+        outState.putInt("state_notif_id", currentNotifId)
+        outState.putInt("state_snooze_min", currentSnoozeMin)
+        outState.putBoolean("state_sticky", currentSticky)
+        outState.putString("state_active_items", activeItems.toString())
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyResponsiveWidth()
+    }
+
+    private fun applyResponsiveWidth() {
+        val root = findViewById<View>(R.id.alarm_content_root) ?: return
+        val maxPx = (520 * resources.displayMetrics.density).toInt()
+        val widthPx = resources.displayMetrics.widthPixels
+        val lp = root.layoutParams ?: return
+        val desired = if (widthPx > maxPx) maxPx else android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        if (lp.width != desired) {
+            lp.width = desired
+            root.layoutParams = lp
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -1,11 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:medicine_reminder/app.dart';
 import 'package:medicine_reminder/core/time/clock.dart';
 import 'package:medicine_reminder/core/time/date_key.dart';
 import 'package:medicine_reminder/core/time/time_of_day_key.dart';
+import 'package:medicine_reminder/domain/models/app_settings.dart';
 import 'package:medicine_reminder/domain/models/medicine.dart';
+import 'package:medicine_reminder/l10n/app_strings.dart';
 import 'package:medicine_reminder/platform/native_bridge.dart';
 import 'package:medicine_reminder/platform/notification_service.dart';
 import 'package:medicine_reminder/state/app_controller.dart';
@@ -16,8 +18,12 @@ import '../helpers/in_memory_repository.dart';
 Future<AppController> _makeController({
   DateTime? now,
   List<Medicine> seed = const <Medicine>[],
+  bool onboardingCompleted = true,
 }) async {
   final repo = InMemoryMedicineRepository();
+  if (onboardingCompleted && seed.isEmpty) {
+    await repo.saveSettings(const AppSettings(onboardingCompleted: true));
+  }
   for (final m in seed) {
     await repo.upsertMedicine(m);
   }
@@ -298,13 +304,45 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('App Version 1.0.0 (1)'), findsOneWidget);
-    expect(find.textContaining('Mondal Labs'), findsNothing);
+    expect(find.text('Privacy Policy'), findsOneWidget);
+    expect(find.text('Medical Disclaimer'), findsOneWidget);
+    expect(find.text('Help & Support'), findsOneWidget);
+    expect(find.text('support@mondallabs.com'), findsOneWidget);
+    expect(find.text('Open-Source Licenses'), findsOneWidget);
+    expect(find.text('Welcome & Safety Guide'), findsOneWidget);
     expect(find.textContaining('com.mondallabs'), findsNothing);
 
-    // Switch live to native Bangladeshi Bengali!
+    final bridge = ctrl.nativeBridge as NoopNativeBridge;
+    await tester.tap(find.text('Privacy Policy'));
+    await tester.pump();
+    expect(bridge.openedUrls, contains(AppL10n.privacyPolicyUrl));
+
+    await tester.tap(find.text('Help & Support'));
+    await tester.pump();
+    expect(bridge.openedUrls, contains(AppL10n.supportPageUrl));
+
+    await tester.tap(find.text('Medical Disclaimer'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('not a substitute for a qualified doctor'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    // Scroll back up to Language switch and toggle live to native Bangladeshi Bengali!
+    await tester.scrollUntilVisible(
+      find.text('বাংলা'),
+      -250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('বাংলা'));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('অ্যাপ ভার্সন 1.0.0 (1)'),
+      250,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
     expect(find.text('অ্যাপ ভার্সন 1.0.0 (1)'), findsOneWidget);
     expect(find.text('আজ'), findsOneWidget);
     expect(find.text('ক্যালেন্ডার'), findsOneWidget);
@@ -321,5 +359,59 @@ void main() {
     expect(find.text('15 মি. পরে'), findsOneWidget);
     expect(find.text('আজকে বাদ দিন'), findsOneWidget);
     expect(find.text('কালকে কোনো ওষুধ নেই'), findsOneWidget);
+  });
+
+  testWidgets('Fresh install shows 3-step WelcomeScreen, persists completion, and adapts to landscape & tablet', (tester) async {
+    tester.view.physicalSize = const Size(360, 806);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final ctrl = await _makeController(onboardingCompleted: false);
+    expect(ctrl.settings.onboardingCompleted, isFalse);
+
+    await tester.pumpWidget(MedicineReminderApp(controller: ctrl));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Simple, Calm Medicine Tracking'), findsOneWidget);
+    expect(find.text('Medical Disclaimer'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Check landscape layout at Step 2 has zero overflow.
+    tester.view.physicalSize = const Size(800, 360);
+    await tester.pumpAndSettle();
+    expect(find.text('Choose Language & Theme'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+
+    // Check tablet layout at Step 3 has zero overflow.
+    tester.view.physicalSize = const Size(1024, 768);
+    await tester.pumpAndSettle();
+    expect(find.text('Stay On Time With Reminders'), findsOneWidget);
+    await tester.tap(find.text('Allow Notifications'));
+    await tester.pumpAndSettle();
+    expect(find.text('Notifications Allowed ✓'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    expect(ctrl.settings.onboardingCompleted, isTrue);
+    expect(find.text('No medicines yet'), findsOneWidget);
+  });
+
+  testWidgets('Upgrade with existing medicines auto-skips WelcomeScreen', (tester) async {
+    final ctrl = await _makeController(
+      seed: <Medicine>[_med('m1', 'Existing Pill')],
+      onboardingCompleted: false,
+    );
+    expect(ctrl.settings.onboardingCompleted, isTrue);
+
+    await tester.pumpWidget(MedicineReminderApp(controller: ctrl));
+    await tester.pumpAndSettle();
+    expect(find.text('Simple, Calm Medicine Tracking'), findsNothing);
+    expect(find.text('TAKE TODAY'), findsOneWidget);
   });
 }

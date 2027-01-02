@@ -162,6 +162,12 @@ class AppController extends ChangeNotifier {
           await notificationService.init();
           await _reloadFromDb();
           await _reconcileNativeActionsInner();
+          // Upgrades from pre-onboarding versions already have medicines — skip welcome automatically.
+          if (!_settings.onboardingCompleted && _allMedicines.isNotEmpty) {
+            final updated = _settings.copyWith(onboardingCompleted: true);
+            await repository.saveSettings(updated);
+            _settings = updated;
+          }
           _appVersion = await nativeBridge.getAppVersion();
           await _refreshHealth();
           await _refreshRollbackFlag();
@@ -754,6 +760,14 @@ class AppController extends ChangeNotifier {
   Future<void> removeOverride(String overrideId) => _enqueue(() async {
         await repository.deleteOverrideAndPair(overrideId);
         await _afterMutation();
+      });
+
+  Future<void> completeOnboarding() => _enqueue(() async {
+        if (_settings.onboardingCompleted) return;
+        final next = _settings.copyWith(onboardingCompleted: true);
+        await repository.saveSettings(next);
+        _settings = next;
+        _safeNotify();
       });
 
   Future<void> updateSettings(AppSettings next) => _enqueue(() async {

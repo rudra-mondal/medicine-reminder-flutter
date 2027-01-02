@@ -21,6 +21,7 @@ google-services.json
 *.apk
 *.aab
 app/build/
+app/android/build/
 app/.dart_tool/
 app/coverage/
 **/symbols/

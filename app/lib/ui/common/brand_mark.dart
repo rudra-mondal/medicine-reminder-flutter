@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Approved brand palette constants (Concept F · Option 4: Midnight Navy & Coral).
 abstract final class BrandColors {

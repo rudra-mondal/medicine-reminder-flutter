@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -10,8 +10,10 @@ import '../../core/security/path_guard.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/time/date_formatters.dart';
 import '../../core/time/date_key.dart';
+import '../../l10n/app_strings.dart';
 import '../../state/app_controller.dart';
 import '../common/pill_badge.dart';
+import '../onboarding/welcome_screen.dart';
 import 'phone_setup_checklist.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -441,6 +443,95 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 14),
+            _MenuGroup(
+              title: l10n.aboutLegalGroup,
+              children: <Widget>[
+                ListTile(
+                  leading: _LeadingIcon(
+                    icon: LucideIcons.shieldCheck,
+                    color: pColors.emerald,
+                    bg: pColors.emeraldSoft,
+                  ),
+                  title: Text(l10n.privacyPolicyTitle),
+                  subtitle: Text(l10n.privacyPolicySub),
+                  trailing: const Icon(LucideIcons.externalLink, size: 18),
+                  onTap: () => _openExternal(context, AppL10n.privacyPolicyUrl),
+                ),
+                const Divider(indent: 68),
+                ListTile(
+                  leading: _LeadingIcon(
+                    icon: LucideIcons.info,
+                    color: pColors.amber,
+                    bg: pColors.amberSoft,
+                  ),
+                  title: Text(l10n.medicalDisclaimerTitle),
+                  subtitle: Text(l10n.medicalDisclaimerSub),
+                  trailing: const Icon(LucideIcons.chevronRight, size: 20),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text(l10n.medicalDisclaimerTitle),
+                      content: Text(l10n.medicalDisclaimerBody),
+                      actions: <Widget>[
+                        FilledButton(
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: Text(l10n.okLabel),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const Divider(indent: 68),
+                ListTile(
+                  leading: _LeadingIcon(
+                    icon: LucideIcons.lifeBuoy,
+                    color: pColors.tealDark,
+                    bg: pColors.tealSoft,
+                  ),
+                  title: Text(l10n.supportHelpTitle),
+                  subtitle: Text(l10n.supportHelpSub),
+                  trailing: const Icon(LucideIcons.externalLink, size: 18),
+                  onTap: () => _openExternal(context, AppL10n.supportPageUrl),
+                ),
+                const Divider(indent: 68),
+                ListTile(
+                  leading: _LeadingIcon(
+                    icon: LucideIcons.fileText,
+                    color: pColors.indigo,
+                    bg: pColors.indigoSoft,
+                  ),
+                  title: Text(l10n.openSourceLicensesTitle),
+                  subtitle: Text(l10n.openSourceLicensesSub),
+                  trailing: const Icon(LucideIcons.chevronRight, size: 20),
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: 'Medicine Reminder',
+                    applicationVersion: '${v.versionName} (${v.buildNumber})',
+                    applicationLegalese: 'MIT License — Mondal Labs',
+                  ),
+                ),
+                const Divider(indent: 68),
+                ListTile(
+                  leading: _LeadingIcon(
+                    icon: LucideIcons.sparkles,
+                    color: pColors.tealDark,
+                    bg: pColors.tealSoft,
+                  ),
+                  title: Text(l10n.viewWelcomeTitle),
+                  subtitle: Text(l10n.viewWelcomeSub),
+                  trailing: const Icon(LucideIcons.chevronRight, size: 20),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => WelcomeScreen(
+                        controller: controller,
+                        isReplay: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 24),
             Center(
               child: Text(
@@ -453,6 +544,20 @@ class SettingsScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openExternal(BuildContext context, String url) async {
+    final ok = await controller.nativeBridge.openExternalUrl(url);
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 2),
+            content: Text(controller.l10n.couldNotOpenBrowser),
+          ),
+        );
+    }
   }
 
   Future<void> _shareLatestBackup(BuildContext context) async {
@@ -721,11 +826,12 @@ class _MenuGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppColors.of(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: p.surface,
+    return Material(
+      color: p.surface,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: p.border),
+        side: BorderSide(color: p.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

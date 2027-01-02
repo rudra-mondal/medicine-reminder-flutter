@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Android 7–8.1 Auto Backup allowlist: back up SQLite DB & strip photos only.
+         Because <include> is an allowlist, all sharedpref files (including HomeWidgetPreferences.xml)
+         and filesDir (pre_restore_rollback.medr) are automatically excluded. -->
+    <include domain="database" path="." />
+    <include domain="root" path="app_flutter/medicine_photos" />
+</full-backup-content>

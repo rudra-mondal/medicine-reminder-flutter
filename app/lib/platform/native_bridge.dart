@@ -101,6 +101,8 @@ abstract class NativeBridge {
   Future<SystemHealthStatus> checkSystemHealth();
 
   Future<bool> openSystemSetting(String target);
+
+  Future<bool> openExternalUrl(String url);
 }
 
 class MethodChannelNativeBridge implements NativeBridge {
@@ -351,6 +353,19 @@ class MethodChannelNativeBridge implements NativeBridge {
       return false;
     }
   }
+
+  @override
+  Future<bool> openExternalUrl(String url) async {
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'openExternalUrl',
+        <String, Object?>{'url': url},
+      );
+      return ok == true;
+    } on Object {
+      return false;
+    }
+  }
 }
 
 /// No-op fake bridge for deterministic unit & widget tests.
@@ -418,6 +433,14 @@ class NoopNativeBridge implements NativeBridge {
 
   @override
   Future<bool> openSystemSetting(String target) async => true;
+
+  final List<String> openedUrls = <String>[];
+
+  @override
+  Future<bool> openExternalUrl(String url) async {
+    openedUrls.add(url);
+    return true;
+  }
 
   @override
   Future<void> previewFullScreenAlarm({int snoozeMinutes = 15}) async {}

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../core/theme/app_colors.dart';
 import '../../l10n/app_strings.dart';
@@ -235,6 +235,46 @@ class PhoneSetupChecklistScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
               ],
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: p.border),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Icon(LucideIcons.info, size: 19, color: p.tealDark),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            l10n.batteryGuideTitle,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: p.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            l10n.batteryGuideBody,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: p.inkSecondary,
+                              height: 1.38,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
               _CheckStepCard(
                 title: bn ? '3. Battery -> Unrestricted' : '3. Battery -> Unrestricted',
                 subtitle: bn

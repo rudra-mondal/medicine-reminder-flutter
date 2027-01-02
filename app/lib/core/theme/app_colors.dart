@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Theme-aware semantic color palette for Calm Clinical Light & Midnight Navy Dark modes.
 class AppPalette extends ThemeExtension<AppPalette> {

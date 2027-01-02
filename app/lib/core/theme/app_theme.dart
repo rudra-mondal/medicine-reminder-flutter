@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'app_colors.dart';
 
 /// Light (Calm Clinical Teal) & Dark (Midnight Navy & Coral) Material 3 themes
